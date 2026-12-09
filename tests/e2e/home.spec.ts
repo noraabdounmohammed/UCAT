@@ -30,11 +30,12 @@ test.describe('StudyEdit launch flow', () => {
     await context.clearCookies();
   });
 
-  test('cold learner reaches one useful case with the session scope visible', async ({ page }) => {
+  test('cold learner reaches the first of three demo cases', async ({ page }) => {
     await page.goto('/');
 
     await waitForFirstCase(page);
-    await expect(page.getByText(/recommended mix/i).first()).toBeVisible();
+    await expect(page.getByText(/demo cases/i)).toBeVisible();
+    await expect(page.getByText(/Case 1 of 3/i)).toBeVisible();
     await expect(page.getByText(/^What do you know about /i)).toHaveCount(0);
   });
 
@@ -42,10 +43,7 @@ test.describe('StudyEdit launch flow', () => {
     await page.goto('/');
     await waitForFirstCase(page);
     await page.getByRole('button', { name: /go to home/i }).click();
-    const confirmation = page.getByRole('dialog', { name: /end this session/i });
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByRole('button', { name: /go to home/i }).click();
-    await page.getByRole('button', { name: /choose a focus/i }).click();
+    await page.getByRole('button', { name: /tailor your session/i }).click();
 
     await expect(page.getByRole('heading', { name: /practise your way/i })).toBeVisible();
     await expect(page.getByText(/build a focused session in seconds/i)).toBeVisible();
@@ -55,7 +53,7 @@ test.describe('StudyEdit launch flow', () => {
     await expect(page.getByRole('button', { name: /close practice builder/i })).toBeVisible();
 
     await page.getByRole('button', { name: /close practice builder/i }).click();
-    await expect(page.getByRole('heading', { name: /your next session/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /learn to think clinically/i })).toBeVisible();
   });
 
   test('the session Home control leads to a real destination', async ({ page }) => {
@@ -63,17 +61,14 @@ test.describe('StudyEdit launch flow', () => {
     await waitForFirstCase(page);
 
     await page.getByRole('button', { name: /go to home/i }).click();
-    const confirmation = page.getByRole('dialog', { name: /end this session/i });
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByRole('button', { name: /go to home/i }).click();
 
     await expect(page).toHaveURL(/\?home=1$/);
-    await expect(page.getByRole('heading', { name: /your next session/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /continue recommended/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /choose a focus/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /learn to think clinically/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /try 3 cases/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /tailor your session/i })).toBeVisible();
     await expect(page.getByText(/recorded attempts|not a readiness score|concepts evidenced/i)).toHaveCount(0);
 
-    await page.getByRole('button', { name: /continue recommended/i }).click();
+    await page.getByRole('button', { name: /try 3 cases/i }).click();
     await waitForFirstCase(page);
     await expect(page.getByRole('dialog', { name: /end this session/i })).toHaveCount(0);
   });
@@ -83,7 +78,7 @@ test.describe('StudyEdit launch flow', () => {
     await page.addInitScript(() => localStorage.clear());
     await page.goto('/?home=1');
     await dismissCookieConsent(page);
-    await page.getByRole('button', { name: /choose a focus/i }).click();
+    await page.getByRole('button', { name: /tailor your session/i }).click();
 
     await expect(page.getByRole('heading', { name: /practise your way/i })).toBeVisible();
     await expect(page.getByText(/in specialty/i)).toBeVisible({ timeout: 15_000 });

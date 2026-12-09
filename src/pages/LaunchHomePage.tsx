@@ -21,7 +21,7 @@ import { getUserCurriculumId, migrateLegacyCurriculumState } from '@/utils/curri
 import type { ConceptNode } from '@/types/conceptTypes';
 import { LEARNING_UPDATED_EVENT, readRecentSession, saveSessionLearning, type RecentSession } from '@/lib/sessionLearning';
 import { SessionLearningList } from '@/components/practice/SessionLearningList';
-import { PilotFeedbackBanner } from '@/components/feedback/PilotFeedback';
+import { GUEST_DEMO_CASES, isGuestDemoQuestion } from '@/lib/guestDemoCases';
 import './launch-home-embed.css';
 
 const P = { cream: '#F4ECDF', espresso: '#1F140C', ink: '#2A1E16', muted: '#746354', line: '#E8DCC4', sage: '#8FA379' };
@@ -149,6 +149,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
 
   const learnerScope = user?.id || 'guest';
   const initialDraftRef = useRef(readLaunchSessionDraft(learnerScope));
+  const [guestDemoActive, setGuestDemoActive] = useState(!user && !initialDraftRef.current);
   const [restoredDraft, setRestoredDraft] = useState<LaunchSessionDraft | null>(initialDraftRef.current);
   const [activeFilters, setActiveFilters] = useState<FilterState | null>(() => initialDraftRef.current ? readActivePracticeScope(curriculumId) : null);
   const [showHome, setShowHome] = useState(() => new URLSearchParams(window.location.search).get('home') === '1');
@@ -196,10 +197,29 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     [hasEvidence, recommendedPlan.reasonCounts],
   );
   const recommendedMinutes = recommendedPlan.minutes || Math.max(3, sessionCount * 2);
-  const recommendedReady = recommendedPlan.count > 0;
+  const recommendedReady = !user || recommendedPlan.count > 0;
+
+  const startGuestDemo = useCallback(() => {
+    endPractice();
+    launchedRef.current = true;
+    setActiveFilters(null);
+    rememberActivePracticeScope(curriculumId, null);
+    clearSavedQuestionAnswers();
+    clearLaunchSessionDraft();
+    setRestoredDraft(null);
+    setGuestDemoActive(true);
+    setShowHome(false);
+    setShowSessionOrientation(true);
+    setExitRequestId(0);
+    setSessionProgress({ currentIndex: 0, answers: [] });
+    setPlannedCount(GUEST_DEMO_CASES.length);
+    setSessionInstance(value => value + 1);
+    navigate('/', { replace: true });
+  }, [curriculumId, endPractice, navigate]);
 
   const launchSelection = useCallback((selected: ConceptNode[], count: number, replaceCurrent = false) => {
     if (!selected.length) return;
+    setGuestDemoActive(false);
     launchedRef.current = true;
     setShowHome(false);
     setShowSessionOrientation(true);
@@ -216,6 +236,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   }, [navigate, setPracticeSelection, startPractice]);
 
   const startRecommended = useCallback((replaceCurrent = false) => {
+    if (!user) { startGuestDemo(); return; }
     if (!concepts?.length) return;
     setActiveFilters(null);
     rememberActivePracticeScope(curriculumId, null);
@@ -228,13 +249,13 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
       // Non-essential journey annotation.
     }
     launchSelection(plan.selected, Math.max(1, plan.count), replaceCurrent);
-  }, [concepts, curriculumId, hasEvidence, launchSelection, sessionCount]);
+  }, [concepts, curriculumId, hasEvidence, launchSelection, sessionCount, startGuestDemo, user]);
 
   useEffect(() => {
-    if (showHome || restoredDraft || launchedRef.current || !concepts?.length) return;
+    if (!user || showHome || restoredDraft || launchedRef.current || !concepts?.length) return;
     launchedRef.current = true;
     startRecommended();
-  }, [concepts, restoredDraft, showHome, startRecommended]);
+  }, [concepts, restoredDraft, showHome, startRecommended, user]);
 
   useEffect(() => {
     if (restoredDraft?.answers.length) saveSessionLearning(learnerScope, restoredDraft.questions, restoredDraft.answers, restoredDraft.startedAt, restoredDraft.showReview);
@@ -302,8 +323,8 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   }, [concepts, curriculumId, launchSelection, sessionCount]);
 
   const displayQuestions = useMemo<QuestionData[]>(
-    () => restoredDraft?.questions || (practiceQuestions as QuestionData[]) || [],
-    [practiceQuestions, restoredDraft?.questions],
+    () => restoredDraft?.questions || (!user && guestDemoActive ? GUEST_DEMO_CASES : (practiceQuestions as QuestionData[]) || []),
+    [guestDemoActive, practiceQuestions, restoredDraft?.questions, user],
   );
 
   const handleAnswerSubmit = useCallback((questionId: string, isCorrect: boolean) => {
@@ -342,7 +363,9 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     navigate('/', { replace: true });
   };
 
-  const hasQuestion = !showHome && (Boolean(restoredDraft?.questions.length) || (isPracticing && displayQuestions.length > 0));
+  const isGuestDemo = !user && displayQuestions.length > 0 && displayQuestions.every(isGuestDemoQuestion)
+    && (guestDemoActive || Boolean(restoredDraft));
+  const hasQuestion = !showHome && (isGuestDemo || Boolean(restoredDraft?.questions.length) || (isPracticing && displayQuestions.length > 0));
   const scopeLabel = useMemo(() => summarizePracticeScope(activeFilters), [activeFilters]);
 
   return (
@@ -358,7 +381,6 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
             </div>
           )}
 
-          <PilotFeedbackBanner context={{ source: hasQuestion ? (showSessionOrientation ? 'practice' : 'session_complete') : 'home', questionId: hasQuestion ? displayQuestions[sessionProgress.currentIndex]?.id : undefined, answeredCount: hasQuestion ? sessionProgress.answers.length : undefined, caseCount: hasQuestion ? displayQuestions.length : undefined }} />
           <div className="mt-0">
             {showHome && (
               <div className="pt-10 sm:pt-16">
@@ -382,15 +404,15 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     style={{ backgroundColor: P.espresso, color: P.cream, boxShadow: '0 12px 30px rgba(31,20,12,.12)' }}
                   >
                     <span className="flex items-center justify-between gap-4 text-[14px] font-semibold">
-                      <span style={{ color: '#D9CCB6' }}>{resumable ? 'Pick up where you left off' : hasEvidence ? 'Recommended for you' : 'Try your tutor'}</span>
+                      <span style={{ color: '#D9CCB6' }}>{resumable ? 'Pick up where you left off' : !user ? 'Try your tutor' : 'Recommended for you'}</span>
                       <span className="shrink-0" style={{ color: '#F4ECDF' }}>
-                        {resumable ? `${restoredDraft?.questions.length} cases` : recommendedReady ? `${recommendedPlan.count} ${recommendedPlan.count === 1 ? 'case' : 'cases'} · about ${recommendedMinutes} min` : 'Preparing…'}
+                        {resumable ? `${restoredDraft?.questions.length} cases` : !user ? '3 cases · about 6 min' : recommendedReady ? `${recommendedPlan.count} ${recommendedPlan.count === 1 ? 'case' : 'cases'} · about ${recommendedMinutes} min` : 'Preparing…'}
                       </span>
                     </span>
                     <span className="mt-5 flex items-end gap-4">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[21px] font-bold leading-tight">
-                          {resumable ? 'Resume session' : hasEvidence ? 'Start session' : 'Try 3 cases'}
+                          {resumable ? 'Resume session' : !user ? (hasEvidence ? 'Replay demo' : 'Try 3 cases') : 'Start session'}
                         </span>
                         <span className="mt-2 block text-[15px] leading-6" style={{ color: '#D9CCB6' }}>{resumable ? `${restoredDraft?.answers.length} of ${restoredDraft?.questions.length} answered` : recommendedReason}</span>
                       </span>
@@ -443,7 +465,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                 Choosing your first useful case…
               </div>
             )}
-            {!showHome && practiceError && (
+            {!showHome && !hasQuestion && practiceError && (
               <div className="max-w-lg border-y border-[#E8DCC4] py-5">
                 <div className="text-[12px] font-semibold text-[#746354]">I couldn’t prepare a reliable case just now.</div>
                 <p className="mt-2 text-[14px] leading-6 text-[#49382B]">{practiceError}</p>
@@ -460,6 +482,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     answeredCount={sessionProgress.answers.length}
                     scopeLabel={scopeLabel}
                     isTailored={Boolean(activeFilters)}
+                    isDemo={isGuestDemo}
                     onExit={() => setExitRequestId(value => value + 1)}
                   />
                 )}
@@ -468,7 +491,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     <p className="text-[14px] font-bold tracking-wide" style={{ color: P.muted }}>STUDYEDIT · UKMLA AKT</p>
                     <h1 className="mt-2 text-[27px] font-light leading-tight sm:text-[32px]" style={{ color: P.espresso, fontFamily: "'Fraunces', serif" }}>Learn to think clinically.</h1>
                     <p className="mt-2 text-[16px] leading-6" style={{ color: P.muted }}>Choose an answer, then explain your thinking. Your AI tutor helps you connect the clues and checks your understanding.</p>
-                    {!user && <p className="mt-2 text-[14px] font-semibold" style={{ color: P.muted }}>Try 3 cases · no account needed</p>}
+                    {isGuestDemo && <p className="mt-2 text-[14px] font-semibold" style={{ color: P.muted }}>Try 3 cases · no account needed</p>}
                   </section>
                 )}
                 <div className="studyedit-inline-session">
@@ -481,7 +504,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     availableFilters={(filterOptions?.custom_filters as string[] | undefined) ?? []}
                     section="UKMLA AKT"
                     currentFormat="ukmla_sba"
-                    onAnotherFive={() => startRecommended(true)}
+                    onAnotherFive={isGuestDemo ? undefined : () => startRecommended(true)}
                     onRestartWithFilters={openFilters}
                     onSessionChromeChange={setShowSessionOrientation}
                     exitRequestId={exitRequestId}

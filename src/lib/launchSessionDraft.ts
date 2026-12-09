@@ -1,5 +1,6 @@
 import type { QuestionData } from '@/components/practice/questionTypes';
 import type { SessionAnswer } from '@/components/practice/SessionProgressDropdown';
+import { GUEST_DEMO_CASES } from '@/lib/guestDemoCases';
 import { isPlaceholderQuestion } from '@/lib/practiceQuestionSafety';
 
 export const LAUNCH_SESSION_DRAFT_KEY = 'studyedit_launch_session_v2';
@@ -29,6 +30,10 @@ export function readLaunchSessionDraft(learnerScope?: string): LaunchSessionDraf
     if (!parsed.updatedAt || Date.now() - parsed.updatedAt > MAX_AGE_MS) {
       window.localStorage.removeItem(LAUNCH_SESSION_DRAFT_KEY);
       return null;
+    }
+    // Upgrade unfinished legacy guest demos without discarding their first answer.
+    if (owner === 'guest' && !parsed.showReview && parsed.questions.length === 1 && parsed.questions[0].id === GUEST_DEMO_CASES[0].id) {
+      return { ...parsed, questions: GUEST_DEMO_CASES };
     }
     // The original starter used a canonical ID, while progress uses JSON-file IDs.
     return { ...parsed, questions: parsed.questions.map(question => question.id === 'instant_starter_ukmla_1168_v2'

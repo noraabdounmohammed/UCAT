@@ -109,8 +109,6 @@ export const SessionReviewScreen: React.FC<SessionReviewScreenProps> = ({
             </div>
           ) : null}
 
-          <SessionFeedbackPrompt answeredCount={cases.length} caseCount={questions.length} />
-
           <section className="mt-8" aria-labelledby="session-learning-heading">
             <h2 id="session-learning-heading" className="text-[16px] font-bold">What you practised</h2>
             <SessionLearningList items={items} onViewQuestion={onViewQuestion} />
@@ -215,6 +213,7 @@ export const SessionReviewScreen: React.FC<SessionReviewScreenProps> = ({
               </button>
             </div>
           ) : null}
+          <SessionFeedbackPrompt answeredCount={cases.length} caseCount={questions.length} />
         </section>
       </div>
     </main>

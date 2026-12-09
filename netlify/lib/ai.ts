@@ -1,5 +1,7 @@
 import type { HandlerEvent } from '@netlify/functions';
 
+export const DEEPSEEK_FLASH_MODEL = 'deepseek-flash';
+
 export type AiPurpose = 'question' | 'review' | 'tutor' | 'assessment' | 'repair' | 'curriculum';
 
 type AiMessage = {
@@ -88,7 +90,10 @@ export function parseAiRequest(event: HandlerEvent, requiredPurpose?: AiPurpose)
     purpose: purpose as AiPurpose,
     messages,
     upstreamBody: {
-      model: 'deepseek-chat',
+      // The old deepseek-chat alias was retired. Keep the previous non-thinking
+      // behavior explicitly (Flash defaults to thinking when omitted).
+      model: DEEPSEEK_FLASH_MODEL,
+      thinking: { type: 'disabled' },
       messages,
       temperature: policy.temperature,
       max_tokens: policy.maxTokens,
