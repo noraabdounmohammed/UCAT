@@ -36,3 +36,18 @@ test('all three guest cases and recap work when both AI endpoints return 502', a
   expect(calls.some(path => path.endsWith('/ai-generate'))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test('a guest can return home mid-demo and resume without losing the first answer', async ({ page }) => {
+  await page.route('**/.netlify/functions/ai-*', route => route.fulfill({ status: 502 }));
+  await page.goto('/');
+  const decline = page.getByRole('button', { name: 'Decline', exact: true });
+  if (await decline.isVisible()) await decline.click();
+  await page.getByRole('button', { name: /Immediate primary PCI/ }).click();
+  await page.getByRole('button', { name: 'Unsure' }).click();
+  await expect(page.getByText('1 assessed')).toBeVisible();
+  await page.getByRole('button', { name: 'Go to Home' }).click();
+  await page.getByRole('button', { name: /Resume session/ }).click();
+  await expect(page.getByText('1 assessed')).toBeVisible();
+  await page.getByRole('button', { name: /Next case/ }).click();
+  await expect(page.getByText(/Case 2 of 3/i)).toBeVisible();
+});
