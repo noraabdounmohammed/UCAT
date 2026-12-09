@@ -63,7 +63,7 @@ describe('LaunchHomePage', () => {
   });
 
   it('gives a first-time learner one clear, low-commitment starting action', () => {
-    state.concepts = [concept('one', {}), concept('two', {}), concept('three', {})];
+    state.concepts = [];
 
     render(<MemoryRouter><LaunchHomePage /></MemoryRouter>);
 
@@ -73,6 +73,7 @@ describe('LaunchHomePage', () => {
   });
 
   it('turns prior evidence into an actionable returning-learner home', () => {
+    state.user = { id: 'returning' };
     state.concepts = [
       concept('weak', { attempts: 2, correct: 0, incorrect: 2, mastery_level: 1 }),
       concept('secure', { attempts: 2, correct: 2, incorrect: 0, mastery_level: 2 }),

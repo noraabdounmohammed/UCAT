@@ -8,6 +8,7 @@ type SessionOrientationProps = {
   answeredCount: number;
   scopeLabel: string;
   isTailored: boolean;
+  isDemo?: boolean;
   onExit: () => void;
   questionId?: string;
 };
@@ -18,6 +19,7 @@ export function SessionOrientation({
   answeredCount,
   scopeLabel,
   isTailored,
+  isDemo = false,
   onExit,
   questionId,
 }: SessionOrientationProps) {
@@ -36,10 +38,10 @@ export function SessionOrientation({
             <span>{answeredCount > 0 ? `${answeredCount} assessed` : 'UKMLA AKT'}</span>
           </div>
           <div className="studyedit-session-progress" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
-          <div className="studyedit-session-scope" title={scopeLabel}>
+          <div className="studyedit-session-scope" title={isDemo ? 'Demo cases' : scopeLabel}>
             <span className={`studyedit-session-scope-dot ${isTailored ? 'is-tailored' : ''}`} aria-hidden="true" />
-            <span className="truncate">{scopeLabel}</span>
-            <span className="studyedit-session-scope-note">Study Edit adapts within this focus</span>
+            <span className="truncate">{isDemo ? 'Demo cases' : scopeLabel}</span>
+            {!isDemo && <span className="studyedit-session-scope-note">Study Edit adapts within this focus</span>}
           </div>
         </div>
         <PilotFeedbackButton context={{ source: 'practice', questionId, answeredCount, caseCount: plannedCount }} />

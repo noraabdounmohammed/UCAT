@@ -33,8 +33,14 @@ describe('session persistence across navigation and tabs', () => {
     expect(readLaunchSessionDraft('guest')).toBeNull();
   });
 
-  it('repairs the original starter ID so its answer updates the loaded concept', () => {
+  it('upgrades an unfinished one-case guest demo without discarding the answer', () => {
     writeLaunchSessionDraft({ questions: [{ ...questions[0], id: 'instant_starter_ukmla_1168_v2', concept_id: 'ukmla-1168' }], answers: [answer], currentIndex: 0, showReview: false, reviewingQuestionIndex: null, startedAt: Date.now() });
-    expect(readLaunchSessionDraft()?.questions[0].concept_id).toBe('cardiovascular_concepts_clean.json_886');
+    const restored = readLaunchSessionDraft('guest');
+    expect(restored?.questions[0].concept_id).toBe('cardiovascular_concepts_clean.json_886');
+    expect(restored?.questions.map(q => q.id)).toEqual([
+      'instant_starter_ukmla_1168_v2', 'guest_demo_ukmla_1882_v1', 'guest_demo_ukmla_2113_v1',
+    ]);
+    expect(restored?.answers).toMatchObject([answer]);
+    expect(restored?.currentIndex).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import { DEEPSEEK_FLASH_MODEL } from '../lib/ai';
 import type { Handler } from '@netlify/functions';
 
 /**
@@ -71,7 +72,7 @@ const handler: Handler = async (event) => {
   const provider = openaiKey
     ? { url: 'https://api.openai.com/v1/chat/completions', key: openaiKey, model: 'gpt-4o-mini' }
     : deepseekKey
-      ? { url: 'https://api.deepseek.com/chat/completions', key: deepseekKey, model: 'deepseek-chat' }
+      ? { url: 'https://api.deepseek.com/chat/completions', key: deepseekKey, model: DEEPSEEK_FLASH_MODEL }
       : null;
 
   if (!provider) {
@@ -87,6 +88,7 @@ const handler: Handler = async (event) => {
       },
       body: JSON.stringify({
         model: provider.model,
+        ...(provider.model === DEEPSEEK_FLASH_MODEL ? { thinking: { type: 'disabled' } } : {}),
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userPrompt(wrong.slice(0, 20), right.slice(0, 20)) },

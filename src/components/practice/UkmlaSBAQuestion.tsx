@@ -562,15 +562,13 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error('StudyEdit tutor failed:', error);
-        const fallback = forceDirect
-          ? (explanation || keyFact || 'Review the decisive clue and correct answer before moving on.')
-          : (explanation || keyFact || 'Use the marked answer and the decisive clue in the case before moving on.');
+        const fallback = explanation || keyFact || 'Use the marked answer and the decisive clue in the case before moving on.';
         setTutorTurns(previous => {
           const next = [...previous];
           if (next[next.length - 1]?.role === 'tutor') next[next.length - 1] = { role: 'tutor', text: fallback };
           return next;
         });
-        setTutorError('The personalised tutor connection dropped. I’m showing the verified answer explanation instead.');
+        setTutorError('Live tutor unavailable. You can still read the case explanation and continue.');
         keepFirstTutorTextAtTop();
       }
     } finally {
@@ -825,7 +823,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
               </div>
 
               {tutorError && (
-                <div className="mt-5 rounded-[15px] border px-4 py-3 text-[13px] font-semibold leading-5" role="status" style={{ borderColor: '#E4C9C2', backgroundColor: C.blushSoft, color: '#7D4139' }}>
+                <div className="mt-4 text-[13px] leading-5" role="status" style={{ color: C.muted }}>
                   {tutorError}
                 </div>
               )}
@@ -847,7 +845,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
               {!advancePending && (
                 <>
                   <div className="mt-5 flex items-center gap-1 border-t pt-2" style={{ borderColor: C.line }} role="group" aria-label="Tutor actions">
-                    <button type="button" onClick={() => void runTutor(undefined, true)} disabled={tutorBusy} className="min-h-11 shrink-0 whitespace-nowrap pr-2 text-[13px] font-semibold transition-colors hover:text-[#1F140C] disabled:opacity-40" style={{ color: C.muted }}>Just explain it</button>
+                    <button type="button" onClick={() => void runTutor(undefined, true)} disabled={tutorBusy} className="min-h-11 shrink-0 whitespace-nowrap pr-2 text-[13px] font-semibold transition-colors hover:text-[#1F140C] disabled:opacity-40" style={{ color: C.muted }}>{tutorError ? 'Retry tutor' : 'Just explain it'}</button>
                     <span ref={setListenTarget} className="flex h-11 w-10 shrink-0 items-center justify-center" />
                     <button
                       type="button"

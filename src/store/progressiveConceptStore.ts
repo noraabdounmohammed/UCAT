@@ -1,4 +1,5 @@
 import { createConceptStore as createBaseConceptStore } from '@/store/conceptStore';
+import { makeInstantStarter } from '@/lib/guestDemoCases';
 import type { PracticeConfig } from '@/types/conceptTypes';
 import { isPlaceholderQuestion as isUnsafeFallback } from '@/lib/practiceQuestionSafety';
 
@@ -19,38 +20,6 @@ const isTutorLaunchPath = () => currentPath() === '/' || currentPath() === '/rec
 const isHomepage = () => currentPath() === '/';
 
 const cacheKey = (curriculumId: string) => `studyedit_prefetched_case_v1:${curriculumId}`;
-
-const makeInstantStarter = () => ({
-  id: 'instant_starter_ukmla_1168_v2',
-  // Match the concept ID used by the learner's local curriculum and progress store.
-  concept_id: 'cardiovascular_concepts_clean.json_886',
-  format: 'ukmla_sba',
-  title: 'ST-elevation myocardial infarction',
-  topic: 'Cardiology',
-  concept_title: 'STEMI: choosing reperfusion',
-  clinical_vignette:
-    'A 62-year-old man presents with 50 minutes of severe central chest pain radiating to his left arm. He is sweaty and nauseated. ECG shows ST elevation in leads II, III and aVF. A PCI-capable centre can perform coronary intervention within 90 minutes.',
-  question_stem:
-    'A 62-year-old man presents with 50 minutes of severe central chest pain radiating to his left arm. He is sweaty and nauseated. ECG shows ST elevation in leads II, III and aVF. A PCI-capable centre can perform coronary intervention within 90 minutes. What is the most appropriate reperfusion strategy?',
-  question_text: 'What is the most appropriate reperfusion strategy?',
-  question: 'What is the most appropriate reperfusion strategy?',
-  options: [
-    'Immediate primary PCI',
-    'Fibrinolysis followed by routine discharge',
-    'CT coronary angiography before treatment',
-    'Medical therapy alone and outpatient angiography',
-    'Immediate coronary artery bypass grafting without angiography',
-  ],
-  correct_answer: 0,
-  explanation:
-    'This is an acute STEMI presenting early, with primary PCI available promptly. Primary PCI is the preferred reperfusion strategy when it can be delivered within the recommended time window. Fibrinolysis is reserved for situations where timely primary PCI is not available.',
-  key_fact:
-    'In STEMI, use primary PCI when it can be delivered promptly; use fibrinolysis when timely PCI is not available and there are no contraindications.',
-  guideline: 'NICE NG185: Acute coronary syndromes',
-  guideline_url: 'https://www.nice.org.uk/guidance/ng185',
-  source_type: 'NICE',
-  __studyeditInstantStarter: true,
-});
 
 const takePrefetchedCase = (curriculumId: string) => {
   if (typeof window === 'undefined') return null;

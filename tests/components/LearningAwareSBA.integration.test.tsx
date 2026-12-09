@@ -85,7 +85,7 @@ describe('real SBA → confidence → tutor flow', () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it('keeps the verified fallback at the top when the tutor connection drops', async () => {
+  it('keeps the case explanation at the top when the tutor connection drops', async () => {
     const user = userEvent.setup();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     streamMock.mockRejectedValueOnce(new Error('connection dropped'));
@@ -105,7 +105,7 @@ describe('real SBA → confidence → tutor flow', () => {
       await user.click(screen.getByRole('button', { name: /knew it/i }));
 
       await waitFor(() => {
-        expect(screen.getByText(/personalised tutor connection dropped/i)).toBeInTheDocument();
+        expect(screen.getByText(/live tutor unavailable/i)).toBeInTheDocument();
         expect(window.scrollTo).toHaveBeenCalledTimes(2);
       });
     } finally {
