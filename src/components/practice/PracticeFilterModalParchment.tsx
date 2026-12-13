@@ -174,16 +174,6 @@ const formatCompactTime = (minutes: number) => {
   return mins ? `${hours}h ${mins}m` : `${hours}h`;
 };
 
-const formatFirstPassRange = (minutes: number) => {
-  if (minutes <= 0) return '0 min';
-  if (minutes < 45) return `~${Math.max(10, Math.round(minutes / 10) * 10)} min`;
-  const hours = minutes / 60;
-  if (hours < 2) return '~1–2h';
-  if (hours < 3) return '~2–3h';
-  if (hours < 5) return `~${Math.max(2, Math.floor(hours))}–${Math.ceil(hours)}h`;
-  const centre = Math.max(5, Math.round(hours / 5) * 5);
-  return `~${Math.max(5, centre - 5)}–${centre + 5}h`;
-};
 
 const pickColdBreadthFirst = (
   pool: ConceptNode[], size: number, assignments: Record<string, string>,
@@ -406,8 +396,6 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
   const selectedCount = Math.min(size, available);
 
   const sessionEstimate = formatCompactTime(selectedCount * 2);
-  const greenEnd = scopeStats.strongPct;
-  const blushEnd = Math.min(100, scopeStats.strongPct + scopeStats.needsWorkPct);
 
   const catalogLoading = concepts.length === 0 && (isLoading || !retryingCatalog);
 
@@ -441,7 +429,7 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
           </div>
         </div>
 
-        <nav className="se-filter-nav se-filter-v3-nav shrink-0" aria-label="Filter category">{[{id:'specialty',label:'Specialty'},{id:'condition',label:'Condition'},{id:'presentation',label:'Presentation'},{id:'skill',label:'Skill'},{id:'scope',label:'Priority'}].map(item=><button type="button" key={item.id} aria-pressed={filterTab===item.id} onClick={()=>setFilterTab(item.id)}>{item.label}</button>)}</nav>
+        <nav className="se-filter-nav se-filter-v3-nav shrink-0" aria-label="Filter category">{[{id:'specialty',label:'Specialty'},{id:'condition',label:'Condition'},{id:'presentation',label:'Presentation'},{id:'skill',label:'Skill'},{id:'scope',label:'Priority'}].map(item=><button type="button" key={item.id} aria-pressed={filterTab===item.id} onClick={()=>{setFilterTab(item.id);document.querySelector(".se-filter-v3-scroll")?.scrollTo({top:0});}}>{item.label}</button>)}</nav>
         <div data-tab={filterTab} className="se-filter-scroll se-filter-v3-scroll flex flex-1 flex-col overflow-y-auto px-6 pb-5">
 
 
@@ -454,6 +442,7 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
             </section>
           ) : (
             <>
+              {((filterTab==="specialty"&&!areas.length)||(filterTab==="condition"&&!conditions.length)||(filterTab==="presentation"&&!presentations.length)||(filterTab==="skill"&&!facets.length))&&<p className="py-6 text-sm" style={{color:T.inkMuted}}>No options in this category for the current selection. Remove a filter below or reset to broaden your scope.</p>}
               <section id="se-filter-scope" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}>
                 <div className="se-filter-section-title mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>What needs your attention?</div>
                 <div className="flex flex-wrap gap-2">{statusChips.map(option => <Chip key={option.id} selected={sStatus.has(option.id)} disabled={option.id !== 'any' && option.count === 0} onClick={() => toggle(sStatus, option.id, setSStatus)}><span className="h-[7px] w-[7px] rounded-full" style={{ backgroundColor: option.color }} /><span className="capitalize">{option.label}</span><em className="text-[11.5px] font-normal" style={{ color: sStatus.has(option.id) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{option.count}</em></Chip>)}</div>
