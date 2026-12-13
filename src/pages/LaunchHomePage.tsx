@@ -30,19 +30,6 @@ const selectedFilterValues = (values: string[] | undefined) => (values || []).fi
 const scopeStorageKey = (curriculumId: string) => `${curriculumId}_active_practice_scope_v1`;
 const filterLabel = (value: string) => value.replace(/[-_]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 
-function recommendationReason(reasonCounts: Array<{ label: string; count: number }>, hasEvidence: boolean) {
-  if (!hasEvidence) return 'Choose an answer. Explain your reasoning.';
-  const labels: Record<string, (count: number) => string> = {
-    'Needs another look': count => `${count} ${count === 1 ? 'area' : 'areas'} to revisit`,
-    'Due to revisit': count => `${count} due for review`,
-    'Not tested yet': count => `${count} unseen`,
-    Reinforcement: count => `${count} to reinforce`,
-  };
-  const parts = reasonCounts
-    .map(({ label, count }) => labels[label]?.(count))
-    .filter((value): value is string => Boolean(value));
-  return parts.length ? parts.slice(0, 3).join(' · ') : 'Chosen from your current learning picture.';
-}
 
 function readActivePracticeScope(curriculumId: string): FilterState | null {
   try {
@@ -234,10 +221,6 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const recommendedPlan = useMemo(
     () => buildSpoilerSafeSessionPlan(concepts || [], sessionCount),
     [concepts, sessionCount],
-  );
-  const recommendedReason = useMemo(
-    () => recommendationReason(recommendedPlan.reasonCounts, hasEvidence),
-    [hasEvidence, recommendedPlan.reasonCounts],
   );
   const recommendedMinutes = recommendedPlan.minutes || Math.max(3, sessionCount * 2);
   const recommendedReady = !user || recommendedPlan.count > 0;
