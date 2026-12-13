@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f7f2"><meta name="robots" content="noindex,nofollow">
+  <title>Study Edit — The learning studio</title>
+  <meta name="description" content="A shared canvas. A teacher who meets you where you are. Study Edit's private live teaching prototype.">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="/" aria-label="Study Edit home">study <em>edit.</em></a>
+    <div class="studio-label">THE LEARNING STUDIO</div>
+    <button id="settings-open" class="quiet" aria-label="Accessibility and privacy settings"><span class="icon" data-icon="settings"></span><span class="desktop">Make it yours</span></button>
+  </header>
+  <main>
+    <div class="lesson-heading">
+      <div><p class="eyebrow">A SHARED SPACE TO THINK</p><h1>Same whole. <em>New perspective.</em></h1></div>
+      <div class="topic"><span>Fraction equivalence</span><small>5–10 minutes · one to one</small></div>
+    </div>
+    <section class="studio" aria-label="Shared teaching studio">
+      <div class="studio-top"><div class="teacher-state"><span id="status-orb" class="orb"></span><span id="status" role="status">Checking connection…</span></div><button id="record-open" class="text-button"><span data-icon="notebook" class="icon"></span>Your learning</button></div>
+      <div id="board-wrap" class="board-wrap">
+        <svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="Shared canvas. Use the toolbar to draw, point or manipulate a model." role="group"></svg>
+        <div id="welcome" class="welcome">
+          <span class="small-mark" aria-hidden="true">✳︎</span>
+          <p class="eyebrow">YOUR TEACHER. YOUR WAY OF SEEING.</p>
+          <h2>Let’s make<br>something <em>click.</em></h2>
+          <p>Talk it through. Draw your thinking.<br>Find a different way in.</p>
+          <button id="begin" class="primary"><span class="icon" data-icon="mic"></span>Begin with your teacher</button>
+          <button id="explore" class="text-button">Explore the canvas</button>
+          <p id="availability" class="availability">Checking the live teacher…</p>
+        </div>
+        <div id="canvas-help" class="canvas-help" hidden>A blank page, ready for your thinking.</div>
+        <form id="canvas-text" class="canvas-text" hidden><label for="drawing-text">Write on the canvas</label><input id="drawing-text" maxlength="120" autocomplete="off"><div><button class="primary" type="submit">Add</button><button id="text-cancel" type="button" class="quiet">Cancel</button></div></form>
+      </div>
+      <div id="model-controls" class="model-controls" hidden><span id="model-label"></span><div class="stepper"><button id="parts-less" aria-label="Use fewer equal pieces">−</button><span id="parts-count"></span><button id="parts-more" aria-label="Use more equal pieces">+</button></div><span id="selected-count"></span></div>
+      <div class="tools-row">
+        <div class="tools" role="toolbar" aria-label="Canvas tools">
+          <button data-mode="interact" class="tool active" aria-pressed="true" title="Explore (V)"><span class="icon" data-icon="hand"></span><span>Explore</span></button>
+          <button data-mode="pen" class="tool" aria-pressed="false" title="Draw (D)"><span class="icon" data-icon="pen"></span><span>Draw</span></button>
+          <button data-mode="point" class="tool" aria-pressed="false" title="Point (P)"><span class="icon" data-icon="pointer"></span><span>Point</span></button>
+          <button data-mode="move" class="tool" aria-pressed="false" title="Move (M)"><span class="icon" data-icon="move"></span><span>Move</span></button>
+          <button data-mode="text" class="tool" aria-pressed="false" title="Write (T)"><span class="icon" data-icon="type"></span><span>Write</span></button>
+          <button data-mode="erase" class="tool" aria-pressed="false" title="Erase (E)"><span class="icon" data-icon="erase"></span><span>Erase</span></button>
+          <span class="tool-divider"></span><button id="undo" class="tool" title="Undo" aria-label="Undo last canvas change"><span class="icon" data-icon="undo"></span></button>
+        </div>
+        <button id="model-open" class="quiet model-add"><span class="icon" data-icon="plus"></span>Add a model</button>
+      </div>
+    </section>
+    <div id="caption-wrap" class="caption-wrap"><p id="caption">A little space to think. You can interrupt your teacher at any time.</p></div>
+    <div id="error" class="error" role="alert" hidden></div>
+    <div class="session-controls">
+      <div class="connection-label"><span id="connection-label">Canvas only · teacher not connected</span><small id="privacy-label">Nothing is being recorded.</small></div>
+      <div class="session-buttons"><button id="connect" class="primary"><span class="icon" data-icon="mic"></span><span>Start a lesson</span></button><button id="mute" class="quiet" hidden>Mute mic</button><button id="pause" class="quiet" hidden>Pause</button><button id="end" class="quiet" hidden>Finish</button></div>
+      <button id="type-open" class="quiet"><span class="icon" data-icon="keyboard"></span><span class="desktop">Type instead</span></button>
+    </div>
+    <form id="message-form" class="message-form" hidden><label class="sr-only" for="message">Your message to the teacher</label><input id="message" placeholder="Ask something, or explain your thinking…" maxlength="1000" autocomplete="off"><button class="primary" type="submit">Send</button></form>
+    <footer><span>A living lesson, built around you.</span><div><button id="read-canvas" class="text-button">Read canvas</button><button id="diagnostics-open" class="text-button">Diagnostics</button></div></footer>
+  </main>
+
+  <dialog id="consent-dialog"><button class="dialog-close quiet" data-close="consent-dialog" aria-label="Close">×</button><p class="eyebrow">A PRIVATE LIVE LESSON</p><h2>Make yourself<br><em>comfortable.</em></h2><p>You’ll speak with an AI teacher. Your microphone audio, words and shared canvas will be sent to OpenAI during the lesson. Your camera stays off.</p><p>We don’t save audio or transcripts on our server. A learning record stays in this tab unless you choose to keep it on this device.</p><label class="check"><input id="remember" type="checkbox">Keep my learning record on this device</label><button id="consent-start" class="primary">Allow microphone & begin</button><small>You can pause or finish at any time. This pilot stops after 10 minutes.</small></dialog>
+  <dialog id="setup-dialog"><button class="dialog-close quiet" data-close="setup-dialog" aria-label="Close">×</button><p class="eyebrow">ONE CONNECTION STILL NEEDED</p><h2>The canvas is ready.<br><em>The teacher is offline.</em></h2><p>The live teacher needs its server-side OpenAI credential before it can hear, see or respond to you.</p><ol><li>Add <code>OPENAI_API_KEY</code> to Production and Preview in the project’s secure settings.</li><li>Redeploy the project so the new credential takes effect.</li><li>Return using your private lesson invitation.</li></ol><a class="primary link-button" href="https://vercel.com/noraabdounmohammeds-projects/study-edit-teacher-lab/settings/environment-variables" target="_blank" rel="noopener">Open secure settings</a><button id="setup-explore" class="text-button">Use the canvas for now</button><small>No API keys are entered into this page or shared in chat.</small></dialog>
+  <dialog id="settings-dialog"><button class="dialog-close quiet" data-close="settings-dialog" aria-label="Close">×</button><p class="eyebrow">MAKE ROOM FOR LEARNING</p><h2>A little more <em>comfortable.</em></h2><label class="check"><input id="captions" type="checkbox" checked>Show captions</label><label class="check"><input id="contrast" type="checkbox">High contrast</label><label class="check"><input id="large-type" type="checkbox">Larger text</label><label class="check"><input id="motion" type="checkbox">Reduce drawing animation</label><hr><p class="small">Tell your teacher “less at once”, “give me time” or “try another way”. You don’t have to choose a learning style or explain a diagnosis.</p><button id="forget" class="quiet danger">Delete my saved learning record</button></dialog>
+  <dialog id="model-dialog"><button class="dialog-close quiet" data-close="model-dialog" aria-label="Close">×</button><p class="eyebrow">THREE WAYS TO SEE A WHOLE</p><h2>Choose a <em>model.</em></h2><p>Tap pieces to shade them. Change the number of equal pieces below the canvas.</p><div class="model-options"><button data-representation="bar"><span class="mini-bar" aria-hidden="true"></span>A fraction bar</button><button data-representation="circle"><span class="mini-circle" aria-hidden="true"></span>A divided circle</button><button data-representation="numberline"><span class="mini-line" aria-hidden="true"></span>A number line</button></div><small>These are interactive drawing tools. Adding one does not start an AI lesson.</small></dialog>
+  <dialog id="record-dialog"><button class="dialog-close quiet" data-close="record-dialog" aria-label="Close">×</button><p class="eyebrow">YOUR LEARNING, WITH THE EVIDENCE</p><h2>What’s becoming <em>clear.</em></h2><div id="recap"></div><div id="concept-record"></div><p class="small">A successful try is a useful observation. Retention and broader transfer need checks on another day.</p><div class="dialog-actions"><button id="export-record" class="primary">Export my record</button><button id="save-record" class="quiet">Keep on this device</button></div></dialog>
+  <dialog id="diagnostics-dialog" class="wide-dialog"><button class="dialog-close quiet" data-close="diagnostics-dialog" aria-label="Close">×</button><p class="eyebrow">PROTOTYPE EVIDENCE</p><h2>What actually <em>happened.</em></h2><div id="diagnostics"></div><button id="export-diagnostics" class="quiet">Export session diagnostics</button></dialog>
+  <dialog id="read-dialog"><button class="dialog-close quiet" data-close="read-dialog" aria-label="Close">×</button><h2>The shared <em>canvas.</em></h2><div id="scene-description"></div></dialog>
+  <audio id="teacher-audio" autoplay playsinline></audio>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>
