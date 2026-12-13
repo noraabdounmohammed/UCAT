@@ -426,16 +426,16 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
 
           <div className="mt-0">
             {showHome && (
-              <div className="pt-5 sm:pt-8">
-                <section aria-label="Study Edit learning space">
-                  <ClinicalSculpture total={catalog.total} headline={hasEvidence?'Your learning space.':'Learn to think clinically.'} onExplore={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})} />
+              <div className="se-atlas-home pt-5 sm:pt-8">
+                <section className="se-atlas-opening" aria-label="Study Edit learning space">
+                  <ClinicalSculpture total={catalog.total} headline={hasEvidence?'Your learning atlas.':'Understand medicine.'} onExplore={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})} />
 
                   <button
                     type="button"
                     onClick={() => resumable ? resumeSession() : startRecommended()}
                     disabled={!resumable && !recommendedReady}
                     aria-busy={!resumable && !recommendedReady}
-                    className="mt-7 w-full rounded-[24px] px-5 py-5 text-left transition-transform active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:px-6 sm:py-6"
+                    className="se-atlas-primary mt-7 w-full rounded-[24px] px-5 py-5 text-left transition-transform active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:px-6 sm:py-6"
                     style={{ backgroundColor: P.espresso, color: P.cream, boxShadow: '0 12px 30px rgba(31,20,12,.12)' }}
                   >
                     <span className="flex items-center justify-between gap-4 text-[14px] font-semibold">
@@ -460,12 +460,12 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                   <button
                     type="button"
                     onClick={openFilters}
-                    className="mt-3 flex min-h-[82px] w-full items-center gap-4 rounded-[22px] border px-5 text-left transition-colors hover:bg-[#FAF5EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#8FA379]"
+                    className="se-atlas-tailor mt-3 flex min-h-[82px] w-full items-center gap-4 rounded-[22px] border px-5 text-left transition-colors hover:bg-[#FAF5EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#8FA379]"
                     style={{ borderColor: P.line, backgroundColor: '#FFFDF8' }}
                   >
                     <SlidersHorizontal className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[17px] font-bold" style={{ color: P.espresso }}>Tailor your session</span>
+                      <span className="block text-[17px] font-bold" style={{ color: P.espresso }}>Explore &amp; tailor your session</span>
                       <span className="mt-1 block text-[15px] leading-5" style={{ color: P.muted }}>Specialty, condition, presentation or skill</span>
                     </span>
                     <ArrowRight className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
@@ -473,13 +473,13 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                 </section>
 
 
-                <section className="mt-7" aria-labelledby="curriculum-explore-heading">
+                <section className="se-atlas-catalog mt-7" aria-labelledby="curriculum-explore-heading">
                   <div className="flex items-end justify-between gap-3">
                     <div><div className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#746354]">Your learning map</div>
-                    <h2 id="curriculum-explore-heading" className="mt-1 text-[28px] leading-tight tracking-tight" style={{fontFamily:"'Fraunces', serif"}}>Explore the curriculum.</h2></div>
+                    <h2 id="curriculum-explore-heading" className="mt-1 text-[28px] leading-tight tracking-tight" style={{fontFamily:"'Fraunces', serif"}}>The world of medicine.</h2></div>
                     <BookOpen className="mb-1 h-6 w-6 shrink-0 text-[#746354]" aria-hidden="true" />
                   </div>
-                  <div className="mt-4 rounded-[22px] border border-[#D9CCB6] bg-[#FFFDF8] p-4 sm:p-5">
+                  <div className="se-atlas-coverage mt-4 rounded-[22px] border border-[#D9CCB6] bg-[#FFFDF8] p-4 sm:p-5">
                     <div className="flex items-end justify-between gap-3">
                       <div><div className="text-[36px] font-light leading-none tracking-tight text-[#1F140C]" style={{fontFamily:"'Fraunces', serif"}}>{catalog.total ? catalog.total.toLocaleString('en-GB') : '—'}</div><div className="mt-1 text-sm font-medium text-[#746354]">UKMLA learning concepts</div></div>
                       <div className="text-right"><div className="text-[24px] font-semibold text-[#46563D]">{catalog.total ? Math.round(100*catalog.covered/catalog.total) : 0}%</div><div className="text-xs text-[#746354]">encountered</div></div>
@@ -496,11 +496,11 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     <p className="mt-3 text-[12px] leading-5 text-[#746354]">Encountered is coverage, not an exam-readiness score. Strong and weak reflect recorded answer history.</p>
                   </div>
                   <CurriculumConstellation items={catalog.groups.areas} onSelect={id=>browseScope('areas',id)} />
-                  <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Browse curriculum by">
+                  <div className="se-atlas-axes mt-4 flex flex-wrap gap-2" role="group" aria-label="Browse curriculum by">
                     {([['areas','Specialties'],['conditions','Conditions'],['presentations','Presentations'],['facets','Skills']] as const).map(([axis,label])=><button key={axis} type="button" aria-pressed={catalogAxis===axis} onClick={()=>{setCatalogAxis(axis);setCatalogSearch('');setCatalogExpanded(false)}} className={'rounded-full border px-3 py-2 text-[13px] font-semibold '+(catalogAxis===axis?'border-[#1F140C] bg-[#1F140C] text-[#FAF5EC]':'border-[#D9CCB6] bg-[#FFFDF8] text-[#49382B]')}>{label}{catalog.groups[axis].length>0?' '+catalog.groups[axis].length:''}</button>)}
                   </div>
                   <label className="mt-3 flex items-center gap-2 rounded-xl border border-[#D9CCB6] bg-[#FFFDF8] px-3 py-2"><Search className="h-4 w-4 shrink-0 text-[#746354]" aria-hidden="true"/><input aria-label="Search selected curriculum category" className="w-full bg-transparent py-2 text-[15px] outline-none" placeholder={'Find '+({areas:'a specialty',conditions:'a condition',presentations:'a presentation',facets:'a skill'}[catalogAxis])+'…'} value={catalogSearch} onChange={e=>{setCatalogSearch(e.target.value);setCatalogExpanded(false)}}/></label>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="se-atlas-index mt-3 grid gap-2 sm:grid-cols-2">
                     {catalogMatches.slice(0,catalogExpanded?catalogMatches.length:6).map(item=><button key={item.id} type="button" onClick={()=>browseScope(catalogAxis,item.id)} className="flex min-h-[62px] items-center gap-3 rounded-xl border border-[#E0D4C2] bg-[#FFFDF8] px-4 py-3 text-left hover:bg-[#FAF5EC]">
                       <div className="min-w-0 flex-1"><div className="font-semibold leading-5">{filterLabel(item.id)}</div><div className="mt-1 text-xs text-[#746354]">{item.count.toLocaleString('en-GB')} concepts · {Math.round(100*item.covered/item.count)}% encountered</div></div><ArrowRight className="h-4 w-4 shrink-0 text-[#746354]" aria-hidden="true"/>
                     </button>)}
@@ -508,7 +508,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                   {!catalogMatches.length&&<p className="mt-3 text-sm text-[#746354]">{catalogSearch?'No matches in this category.':catalog.total?'Open the session builder to browse available filters.':'Loading your curriculum…'}</p>}
                   {catalogMatches.length>6&&<button type="button" onClick={()=>setCatalogExpanded(v=>!v)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#D9CCB6] text-sm font-semibold">{catalogExpanded?'Show fewer':'View all '+catalogMatches.length}<ChevronDown className={'h-4 w-4 '+(catalogExpanded?'rotate-180':'')} aria-hidden="true"/></button>}
                 </section>
-                <section className="mt-8 border-t border-[#E8DCC4] pt-6" aria-labelledby="ways-heading">
+                <section className="se-atlas-approach mt-8 border-t border-[#E8DCC4] pt-6" aria-labelledby="ways-heading">
                   <div className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#746354]">Choose your approach</div>
                   <h2 id="ways-heading" className="mt-1 text-[26px]" style={{fontFamily:"'Fraunces', serif"}}>Make every session count.</h2>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
