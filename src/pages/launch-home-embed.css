@@ -79,3 +79,38 @@
   .studyedit-inline-session .studyedit-confidence-prompt { padding:0 2rem!important; }
   .studyedit-session-spine { margin-left:-2rem; margin-right:-2rem; padding-left:2rem; padding-right:2rem; }
 }
+
+
+/* The learning atlas: editorial typography, a single sculptural focal point,
+   and a real catalogue map rather than decorative fake metrics. */
+.se-visual-hero{position:relative;isolation:isolate;overflow:hidden;min-height:350px;border-radius:24px;background:#242a23;color:#f5ead8;box-shadow:0 14px 32px #30251a19;padding:20px 24px 24px}
+.se-visual-top{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;font-weight:650;letter-spacing:.14em;color:#dbd2be}
+.se-visual-top button{height:40px;width:40px;display:grid;place-items:center;flex:none;border:1px solid #a2a69170;border-radius:50%;background:#292e28cc;color:#f5ead8;cursor:pointer}
+.se-visual-top button:focus-visible,.se-visual-explore:focus-visible,.se-constellation-node:focus-visible{outline:2px solid #a3b493;outline-offset:3px}
+.se-sculpture-space{position:absolute;z-index:-1;inset:0 0 0 32%;overflow:hidden;background:radial-gradient(ellipse at 63% 48%,#656f54 0%,#343e30 38%,#242a23 76%)}
+.se-sculpture-space:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#242a23 0%,#242a2310 35%,transparent 100%)}
+.se-sculpture-halo{position:absolute;inset:13% 11%;background:radial-gradient(ellipse,#c7ad7830,transparent 65%);filter:blur(18px)}
+.se-sculpture-space canvas,.se-sculpture-fallback{position:absolute;inset:4% 0 3%;width:100%;height:93%;object-fit:contain;filter:drop-shadow(0 12px 14px #10150c44)}
+.se-sculpture-hidden{visibility:hidden}
+.se-art-index{position:absolute;z-index:2;bottom:14px;right:18px;font-size:8px;letter-spacing:.13em;color:#d7ccb6}
+.se-visual-copy{position:relative;z-index:2;max-width:56%;padding-top:33px;text-shadow:0 2px 12px #222a2370}
+.se-visual-kicker{font-size:12px;color:#d7c7ae}
+.se-visual-copy h1{font-family:'Fraunces',Georgia,serif;font-size:clamp(39px,5.8vw,61px);font-weight:350;line-height:.99;letter-spacing:-.045em;margin:12px 0}
+.se-visual-copy p{max-width:290px;font-size:14px;line-height:1.6;color:#dfd8c9;margin:12px 0 18px}
+.se-visual-explore{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border-top:1px solid #d7c6a956;padding:12px 0 0;min-height:48px;color:#f5ead8;background:transparent;width:min(100%,250px)}
+.se-visual-explore strong{font-family:'Fraunces',Georgia,serif;font-size:31px;line-height:1;font-weight:400;display:block;letter-spacing:-.04em}
+.se-visual-explore small{display:block;font-size:11px;letter-spacing:.025em;color:#d7c7ae;margin-top:3px}
+.se-constellation{margin:16px 0 0;padding:18px 13px 12px;border:1px solid #d9ccb6;border-radius:20px;background:radial-gradient(ellipse at 50% 12%,#faf7ed,#eae5d7);overflow:hidden}
+.se-constellation-head{display:flex;justify-content:space-between;gap:10px;color:#62594b;font-size:9px;font-weight:650;letter-spacing:.09em}
+.se-constellation-head span:last-child{letter-spacing:0}
+.se-constellation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 6px;margin:21px 0 14px}
+.se-constellation-node{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:116px;cursor:pointer;border-radius:12px;padding:4px}
+.se-node-orbit{display:grid;place-items:center;flex:none;border-radius:50%;position:relative;isolation:isolate;color:#fff8e9;font-size:12px;font-weight:650;background-image:radial-gradient(circle at 30% 23%,#ffffff64 0%,#ffffff00 38%,#28281a24 70%,#1f1b185f 100%);box-shadow:inset -7px -8px 14px #292b2327,3px 8px 14px #423a2931;transition:transform .28s ease,box-shadow .28s ease}
+.se-node-orbit:after{content:'';position:absolute;inset:-5px;border:1px solid #81775f35;border-radius:50%;transform:rotate(-20deg) scaleY(.76);pointer-events:none;z-index:-1}
+.se-constellation-node:hover .se-node-orbit,.se-constellation-node:focus-visible .se-node-orbit{transform:translateY(-4px);box-shadow:inset -7px -8px 14px #292b2327,4px 12px 18px #423a2938}
+.se-node-label{font-size:12px;line-height:1.25;font-weight:650;overflow-wrap:anywhere;color:#2a1e16}
+.se-constellation-node small{font-size:11px;color:#746354}
+.se-constellation p{font-size:11px;line-height:1.4;color:#746354;margin:0;text-align:center}
+@media(min-width:600px){.se-constellation-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.se-visual-hero{min-height:380px;padding:24px 28px}.se-visual-copy{padding-top:40px}}
+@media(max-width:480px){.se-visual-hero{min-height:0;padding:16px 18px 20px;border-radius:20px}.se-visual-top{font-size:9px;letter-spacing:.11em}.se-visual-top button{width:38px;height:38px}.se-sculpture-space{position:relative;inset:auto;height:190px;margin:-2px -18px -17px;background:radial-gradient(ellipse at 50% 48%,#656f54,#343e30 44%,#242a23 77%)}.se-sculpture-space:after{background:linear-gradient(0deg,#242a23 0%,transparent 27%,transparent 85%,#242a2340 100%)}.se-sculpture-space canvas,.se-sculpture-fallback{inset:0;height:100%}.se-art-index{bottom:9px;right:17px;font-size:7px}.se-visual-copy{max-width:100%;padding-top:0}.se-visual-kicker{font-size:11px}.se-visual-copy h1{font-size:39px;line-height:1.02;max-width:290px;margin:9px 0}.se-visual-copy p{font-size:14px;max-width:none;margin:8px 0 13px}.se-visual-explore{width:100%;padding-top:10px}.se-visual-explore strong{font-size:28px}.se-constellation-grid{gap:13px 3px}}
+@media(prefers-reduced-motion:reduce){.se-node-orbit{transition:none}.se-constellation-node:hover .se-node-orbit{transform:none}}
