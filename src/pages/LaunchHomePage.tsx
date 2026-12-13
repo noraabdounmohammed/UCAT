@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, SlidersHorizontal, Search, BookOpen, Brain, Layers, ChevronDown } from 'lucide-react';
 import { ConceptStoreProvider, useConceptStore } from '@/contexts/ConceptStoreContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { ClinicalSculpture, CurriculumConstellation } from '@/components/practice/ClinicalSculpture';
 import { ApplePracticeSession } from '@/components/practice/ApplePracticeSession';
 import { PracticeFilterModalParchment, type FilterState } from '@/components/practice/PracticeFilterModalParchment';
 import { SessionOrientation } from '@/components/practice/SessionOrientation';
@@ -425,15 +426,9 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
 
           <div className="mt-0">
             {showHome && (
-              <div className="pt-10 sm:pt-16">
-                <section aria-labelledby="studyedit-home-heading">
-                  <div className="text-[13px] font-bold uppercase tracking-[0.16em]" style={{ color: P.muted }}>UKMLA AKT</div>
-                  <h1 id="studyedit-home-heading" className="mt-3 max-w-[650px] text-[36px] font-light leading-[1.05] tracking-[-0.04em] sm:text-[46px]" style={{ color: P.espresso, fontFamily: "'Fraunces', serif" }}>
-                    {hasEvidence ? 'Your learning space.' : 'Learn to think clinically.'}
-                  </h1>
-                  <p className="mt-4 max-w-[620px] text-[16px] leading-7" style={{ color: P.muted }}>
-                    An adaptive UKMLA AKT tutor. Explore the curriculum, practise clinical decisions and find out what to learn next.
-                  </p>
+              <div className="pt-5 sm:pt-8">
+                <section aria-label="Study Edit learning space">
+                  <ClinicalSculpture total={catalog.total} headline={hasEvidence?'Your learning space.':'Learn to think clinically.'} onExplore={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})} />
 
                   <button
                     type="button"
@@ -500,6 +495,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     </div>
                     <p className="mt-3 text-[12px] leading-5 text-[#746354]">Encountered is coverage, not an exam-readiness score. Strong and weak reflect recorded answer history.</p>
                   </div>
+                  <CurriculumConstellation items={catalog.groups.areas} onSelect={id=>browseScope('areas',id)} />
                   <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Browse curriculum by">
                     {([['areas','Specialties'],['conditions','Conditions'],['presentations','Presentations'],['facets','Skills']] as const).map(([axis,label])=><button key={axis} type="button" aria-pressed={catalogAxis===axis} onClick={()=>{setCatalogAxis(axis);setCatalogSearch('');setCatalogExpanded(false)}} className={'rounded-full border px-3 py-2 text-[13px] font-semibold '+(catalogAxis===axis?'border-[#1F140C] bg-[#1F140C] text-[#FAF5EC]':'border-[#D9CCB6] bg-[#FFFDF8] text-[#49382B]')}>{label}{catalog.groups[axis].length>0?' '+catalog.groups[axis].length:''}</button>)}
                   </div>
