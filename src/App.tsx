@@ -9,6 +9,8 @@ import { PWAUpdateNotification } from '@/components/PWAUpdateNotification';
 import { LearnerErrorBoundary } from '@/components/LearnerErrorBoundary';
 import { PilotFeedbackProvider } from '@/components/feedback/PilotFeedback';
 import '@/styles/font-sizes.css';
+import { captureCoachInvite } from '@/lib/liveCoach';
+captureCoachInvite();
 
 const LaunchHomePage = lazy(() => import('@/pages/LaunchHomePage').then(m => ({ default: m.LaunchHomePage })));
 const RecommendedPracticePage = lazy(() => import('@/pages/RecommendedPracticePage').then(m => ({ default: m.RecommendedPracticePage })));
