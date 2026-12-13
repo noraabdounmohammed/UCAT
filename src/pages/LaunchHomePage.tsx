@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, SlidersHorizontal, Search, BookOpen, Brain, Layers, ChevronDown } from 'lucide-react';
+import { ArrowRight, SlidersHorizontal, Search, BookOpen, ChevronDown } from 'lucide-react';
 import { ConceptStoreProvider, useConceptStore } from '@/contexts/ConceptStoreContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { ClinicalSculpture, CurriculumConstellation } from '@/components/practice/ClinicalSculpture';
+import { ClinicalSculpture } from '@/components/practice/ClinicalSculpture';
 import { ApplePracticeSession } from '@/components/practice/ApplePracticeSession';
 import { PracticeFilterModalParchment, type FilterState } from '@/components/practice/PracticeFilterModalParchment';
 import { SessionOrientation } from '@/components/practice/SessionOrientation';
@@ -427,56 +427,22 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
           <div className="mt-0">
             {showHome && (
               <div className="se-atlas-home pt-5 sm:pt-8">
-                <section className="se-atlas-opening" aria-label="Study Edit learning space">
-                  <ClinicalSculpture total={catalog.total} headline={hasEvidence?'Your learning atlas.':'Understand medicine.'} onExplore={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})} />
+                <section className="se-atlas-opening se-home-v3" aria-label="Study Edit learning space">
+                  <ClinicalSculpture total={catalog.total} headline={hasEvidence?'Your next step.':'Medicine, understood.'} onExplore={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})} />
 
-                  <button
-                    type="button"
-                    onClick={() => resumable ? resumeSession() : startRecommended()}
-                    disabled={!resumable && !recommendedReady}
-                    aria-busy={!resumable && !recommendedReady}
-                    className="se-atlas-primary mt-7 w-full rounded-[24px] px-5 py-5 text-left transition-transform active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:px-6 sm:py-6"
-                    style={{ backgroundColor: P.espresso, color: P.cream, boxShadow: '0 12px 30px rgba(31,20,12,.12)' }}
-                  >
-                    <span className="flex items-center justify-between gap-4 text-[14px] font-semibold">
-                      <span style={{ color: '#D9CCB6' }}>{resumable ? 'Pick up where you left off' : !user ? 'Free sample session' : 'Recommended for you'}</span>
-                      <span className="shrink-0" style={{ color: '#F4ECDF' }}>
-                        {resumable ? `${restoredDraft?.questions.length} cases` : !user ? '3 cases · about 6 min' : recommendedReady ? `${recommendedPlan.count} ${recommendedPlan.count === 1 ? 'case' : 'cases'} · about ${recommendedMinutes} min` : 'Preparing…'}
-                      </span>
-                    </span>
-                    <span className="mt-5 flex items-end gap-4">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[21px] font-bold leading-tight">
-                          {resumable ? 'Resume session' : !user ? 'Try clinical practice' : 'Start adaptive session'}
-                        </span>
-                        <span className="mt-2 block text-[15px] leading-6" style={{ color: '#D9CCB6' }}>{resumable ? `${restoredDraft?.answers.length} of ${restoredDraft?.questions.length} answered` : !user ? 'Experience the reasoning tutor · no account needed' : recommendedReason}</span>
-                      </span>
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ backgroundColor: P.cream, color: P.espresso }}>
-                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={openFilters}
-                    className="se-atlas-tailor mt-3 flex min-h-[82px] w-full items-center gap-4 rounded-[22px] border px-5 text-left transition-colors hover:bg-[#FAF5EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#8FA379]"
-                    style={{ borderColor: P.line, backgroundColor: '#FFFDF8' }}
-                  >
-                    <SlidersHorizontal className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[17px] font-bold" style={{ color: P.espresso }}>Explore &amp; tailor your session</span>
-                      <span className="mt-1 block text-[15px] leading-5" style={{ color: P.muted }}>Specialty, condition, presentation or skill</span>
-                    </span>
-                    <ArrowRight className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
-                  </button>
+                  <div className="se-home-actions">
+                    <button type="button" onClick={()=>resumable?resumeSession():startRecommended()} disabled={!resumable&&!recommendedReady} className="se-home-start">
+                      <span className="se-home-action-copy"><strong>{resumable?'Resume session':user?'Start recommended practice':'Try 3 clinical cases'}</strong><small>{resumable?`${restoredDraft?.answers.length} answered`:!user?'6 min · no account needed':recommendedReady?`${recommendedPlan.count} cases · ~${recommendedMinutes} min`:'Preparing your session…'}</small></span><ArrowRight aria-hidden="true" size={21}/>
+                    </button>
+                    <button type="button" onClick={openFilters} className="se-home-custom"><SlidersHorizontal aria-hidden="true" size={19}/><span>Choose what to study</span><ArrowRight aria-hidden="true" size={18}/></button>
+                  </div>
                 </section>
 
 
                 <section className="se-atlas-catalog mt-7" aria-labelledby="curriculum-explore-heading">
                   <div className="flex items-end justify-between gap-3">
                     <div><div className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#746354]">Your learning map</div>
-                    <h2 id="curriculum-explore-heading" className="mt-1 text-[28px] leading-tight tracking-tight" style={{fontFamily:"'Fraunces', serif"}}>The world of medicine.</h2></div>
+                    <h2 id="curriculum-explore-heading" className="mt-1 text-[28px] leading-tight tracking-tight" style={{fontFamily:"'Fraunces', serif"}}>Explore the curriculum</h2></div>
                     <BookOpen className="mb-1 h-6 w-6 shrink-0 text-[#746354]" aria-hidden="true" />
                   </div>
                   <div className="se-atlas-coverage mt-4 rounded-[22px] border border-[#D9CCB6] bg-[#FFFDF8] p-4 sm:p-5">
@@ -495,7 +461,6 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     </div>
                     <p className="mt-3 text-[12px] leading-5 text-[#746354]">Encountered is coverage, not an exam-readiness score. Strong and weak reflect recorded answer history.</p>
                   </div>
-                  <CurriculumConstellation items={catalog.groups.areas} onSelect={id=>browseScope('areas',id)} />
                   <div className="se-atlas-axes mt-4 flex flex-wrap gap-2" role="group" aria-label="Browse curriculum by">
                     {([['areas','Specialties'],['conditions','Conditions'],['presentations','Presentations'],['facets','Skills']] as const).map(([axis,label])=><button key={axis} type="button" aria-pressed={catalogAxis===axis} onClick={()=>{setCatalogAxis(axis);setCatalogSearch('');setCatalogExpanded(false)}} className={'rounded-full border px-3 py-2 text-[13px] font-semibold '+(catalogAxis===axis?'border-[#1F140C] bg-[#1F140C] text-[#FAF5EC]':'border-[#D9CCB6] bg-[#FFFDF8] text-[#49382B]')}>{label}{catalog.groups[axis].length>0?' '+catalog.groups[axis].length:''}</button>)}
                   </div>
@@ -508,15 +473,8 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                   {!catalogMatches.length&&<p className="mt-3 text-sm text-[#746354]">{catalogSearch?'No matches in this category.':catalog.total?'Open the session builder to browse available filters.':'Loading your curriculum…'}</p>}
                   {catalogMatches.length>6&&<button type="button" onClick={()=>setCatalogExpanded(v=>!v)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#D9CCB6] text-sm font-semibold">{catalogExpanded?'Show fewer':'View all '+catalogMatches.length}<ChevronDown className={'h-4 w-4 '+(catalogExpanded?'rotate-180':'')} aria-hidden="true"/></button>}
                 </section>
-                <section className="se-atlas-approach mt-8 border-t border-[#E8DCC4] pt-6" aria-labelledby="ways-heading">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#746354]">Choose your approach</div>
-                  <h2 id="ways-heading" className="mt-1 text-[26px]" style={{fontFamily:"'Fraunces', serif"}}>Make every session count.</h2>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <button type="button" onClick={()=>resumable?resumeSession():startRecommended()} disabled={!resumable&&!recommendedReady} className="rounded-xl border border-[#D9CCB6] bg-[#FFFDF8] p-4 text-left disabled:opacity-50"><Brain className="h-5 w-5 text-[#647951]" aria-hidden="true"/><strong className="mt-2 block">{user?'Adaptive practice':'Try the tutor'}</strong><span className="mt-1 block text-sm leading-5 text-[#746354]">{user?'Work on concepts selected from your learning history.':'Three sample clinical cases with reasoning feedback.'}</span></button>
-                    <button type="button" onClick={()=>browseScope(undefined,undefined,undefined,true)} className="rounded-xl border border-[#D9CCB6] bg-[#FFFDF8] p-4 text-left"><Layers className="h-5 w-5 text-[#9A5148]" aria-hidden="true"/><strong className="mt-2 block">Essentials first</strong><span className="mt-1 block text-sm leading-5 text-[#746354]">{catalog.essential?catalog.essential.toLocaleString('en-GB')+' prioritised concepts. ':'Prioritise core content. '}Focus your session.</span></button>
-                  </div>
-                  {!user&&<button type="button" onClick={()=>navigate('/signin?mode=signup&reason=save&next=/?home=1')} className="mt-3 w-full rounded-xl border border-[#D9CCB6] p-3 text-left text-sm font-semibold">Create an account to save your learning history <span aria-hidden="true">→</span></button>}
-                </section>
+                <div className="se-home-essentials"><button type="button" onClick={()=>browseScope(undefined,undefined,undefined,true)}><span>Essentials first</span><small>{catalog.essential?catalog.essential.toLocaleString('en-GB')+' prioritised concepts':'Prioritised core concepts'}</small><ArrowRight size={18} aria-hidden="true"/></button></div>
+                {!user&&<button type="button" onClick={()=>navigate('/signin?mode=signup&reason=save&next=/?home=1')} className="mt-4 w-full border-y py-3 text-left text-sm font-semibold" style={{borderColor:P.line}}>Create an account to save your progress →</button>}
 
                 <section className="mt-9 border-t pt-6" style={{ borderColor: P.line }} aria-labelledby="curriculum-assurance-heading">
                   <div className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: P.muted }}>Curriculum & reliability</div>
