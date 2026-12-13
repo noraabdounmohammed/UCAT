@@ -2,41 +2,52 @@ import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, ArrowDownRight } from 'lucide-react';
 
 type V = [number, number, number];
-const TAU = Math.PI * 2;
 const sub = (a: V,b: V): V => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const cross = (a: V,b: V): V => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit = (a: V): V => { const n=Math.hypot(...a)||1;return [a[0]/n,a[1]/n,a[2]/n]; };
 const dot = (a: V,b: V) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-function surface(fn:(u:number,v:number)=>V,nu=72,nv=40) {
-  const data:number[]=[];
-  const vertex=(u:number,v:number)=>{
-    const p=fn(u,v),n=unit(cross(sub(fn(u+.0001,v),fn(u-.0001,v)),sub(fn(u,v+.0001),fn(u,v-.0001))));
-    return [...p,...n];
-  };
-  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
-    const a=i/nu,b=(i+1)/nu,c=j/nv,d=(j+1)/nv;
-    data.push(...vertex(a,c),...vertex(b,c),...vertex(a,d),...vertex(a,d),...vertex(b,c),...vertex(b,d));
+// Only this uncompressed, provenance-pinned GLB is supported. Do not invent anatomy on failure.
+type Accessor={bufferView:number;byteOffset?:number;componentType:number;count:number;type:string;sparse?:unknown};
+type BufferView={buffer:number;byteOffset?:number;byteLength:number;byteStride?:number};
+type AnatomyGLB={accessors:Accessor[];bufferViews:BufferView[];meshes:Array<{name:string;primitives:Array<{mode?:number;attributes:{POSITION:number;NORMAL:number};indices:number}>}>;nodes:Array<{name:string;mesh:number;matrix?:number[];translation?:number[];rotation?:number[];scale?:number[]}>;extensionsRequired?:string[]};
+const expectedNames=['right-atrium','left-atrium','ventricular-wall','right-ventricle','left-ventricle','ascending-aorta','aortic-arch','pulmonary-trunk','superior-vena-cava','left-coronary','right-coronary'];
+function anatomicalMeshes(buffer:ArrayBuffer){
+  const dv=new DataView(buffer);
+  if(buffer.byteLength!==2524400||dv.getUint32(0,true)!==0x46546c67||dv.getUint32(4,true)!==2||dv.getUint32(8,true)!==buffer.byteLength)throw Error('Unexpected model');
+  const jsonLength=dv.getUint32(12,true),bin=20+jsonLength;
+  if(dv.getUint32(16,true)!==0x4e4f534a||dv.getUint32(bin+4,true)!==0x004e4942||bin+8+dv.getUint32(bin,true)!==buffer.byteLength)throw Error('Invalid model chunks');
+  const j:AnatomyGLB=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsonLength)));
+  if(j.extensionsRequired?.length||j.nodes.length!==expectedNames.length||expectedNames.some(n=>!j.nodes.some(x=>x.name===n)))throw Error('Unexpected model structure');
+  function read(index:number,at:number,component=0){
+    const a=j.accessors[index],v=j.bufferViews[a.bufferView],bytes=a.componentType===5123?2:4,components=a.type==='VEC3'?3:1;
+    if(!a||!v||v.buffer!==0||a.sparse||at<0||at>=a.count||component>=components||![5123,5125,5126].includes(a.componentType))throw Error('Unsupported accessor');
+    const stride=v.byteStride||bytes*components,offset=(a.byteOffset||0)+at*stride+component*bytes;
+    if(offset<0||offset+bytes>v.byteLength)throw Error('Model bounds');
+    const p=bin+8+(v.byteOffset||0)+offset;
+    return a.componentType===5126?dv.getFloat32(p,true):a.componentType===5123?dv.getUint16(p,true):dv.getUint32(p,true);
   }
-  return new Float32Array(data);
+  return j.nodes.filter(n=>!['right-ventricle','left-ventricle'].includes(n.name)).map(n=>{
+    // Cavity surfaces are spaces, not tissue; keep them out of this exterior-only view.
+    if(n.matrix||n.translation||n.rotation||n.scale)throw Error('Unexpected model transform');
+    const m=j.meshes[n.mesh];if(m.name!==n.name||m.primitives.length!==1)throw Error('Unexpected mesh mapping');
+    const p=m.primitives[0],pos=j.accessors[p.attributes.POSITION],normal=j.accessors[p.attributes.NORMAL],ix=j.accessors[p.indices];
+    if(p.mode!==4||pos.type!=='VEC3'||normal.type!=='VEC3'||pos.componentType!==5126||normal.componentType!==5126||pos.count!==normal.count||ix.type!=='SCALAR'||![5123,5125].includes(ix.componentType)||ix.count%3)throw Error('Unexpected triangles');
+    const data=new Float32Array(ix.count*6);
+    for(let i=0;i<ix.count;i++){
+      const v=read(p.indices,i);
+      for(let k=0;k<3;k++){data[i*6+k]=read(p.attributes.POSITION,v,k);data[i*6+3+k]=read(p.attributes.NORMAL,v,k);}
+    }
+    if(!data.every(Number.isFinite))throw Error('Nonfinite model data');
+    const color:V=n.name.includes('coronary')?[.80,.47,.29]:n.name.includes('aorta')?[.73,.29,.24]:['pulmonary-trunk','superior-vena-cava'].includes(n.name)?[.33,.47,.56]:[.68,.34,.29];
+    return {data,color,metal:0};
+  });
 }
-function heart(u:number,v:number):V {
-  const a=TAU*u,p=Math.PI*v,k=Math.sin(p);
-  return [16*Math.sin(a)**3/17*k*1.5,(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/17*k*1.5,Math.cos(p)*.82];
-}
-function tube(fn:(t:number)=>V,r:number){
-  return surface((u,v)=>{
-    const p=fn(u),d=unit(sub(fn(u+.0001),fn(u-.0001)));
-    const n=unit(cross(d,Math.abs(d[2])>.9?[0,1,0]:[0,0,1])),b=cross(d,n),a=v*TAU;
-    return [p[0]+r*(n[0]*Math.cos(a)+b[0]*Math.sin(a)),p[1]+r*(n[1]*Math.cos(a)+b[1]*Math.sin(a)),p[2]+r*(n[2]*Math.cos(a)+b[2]*Math.sin(a))];
-  },64,12);
-}
-function bezier(a:V,b:V,c:V,d:V){return (t:number):V=>a.map((x,i)=>(1-t)**3*x+3*(1-t)**2*t*b[i]+3*(1-t)*t*t*c[i]+t**3*d[i]) as V;}
 function camera(eye:V,at:V){
   const z=unit(sub(eye,at)),x=unit(cross([0,1,0],z)),y=cross(z,x);
   return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
 }
 function projection(a:number){const f=1/Math.tan(Math.PI/7),n=.1,z=100;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0]);}
-function mountSculpture(canvas: HTMLCanvasElement, shouldMove:()=>boolean, onFailure:()=>void) {
+function mountSculpture(canvas: HTMLCanvasElement, model:ArrayBuffer, shouldMove:()=>boolean, onFailure:()=>void) {
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});
   if(!gl){onFailure();return ()=>{};}
   const g=gl;
@@ -64,21 +75,7 @@ function mountSculpture(canvas: HTMLCanvasElement, shouldMove:()=>boolean, onFai
       g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,data,g.STATIC_DRAW);
       return {b,count:data.length/6,color,metal};
     };
-    const brass:V=[.72,.53,.32], clay:V=[.68,.34,.29];
-    const meshes=[mesh(surface(heart),clay)];
-    const vessels:[V,V,V,V,number][]=[
-      [[-.28,.85,.19],[-.75,1.8,.12],[.75,2.5,-.2],[.87,1.32,-.4],.15],
-      [[.32,.95,-.12],[.62,1.5,-.2],[1.12,1.9,-.5],[1.37,1.55,-.5],.11],
-      [[-.32,.81,.69],[-.95,.4,.83],[.68,-.2,.79],[.12,-1.0,.45],.037],
-      [[-.43,.39,.77],[-.93,.08,.72],[-.9,-.35,.61],[-.4,-.65,.48],.023],
-      [[.13,.18,.86],[.62,.29,.82],[.94,.02,.67],[.82,-.36,.53],.023]
-    ];
-    vessels.forEach(([a,b,c,d,r])=>meshes.push(mesh(tube(bezier(a,b,c,d),r),brass,1)));
-    // Orbiting filaments are a design motif, not anatomical vessels or prerequisite edges.
-    for(let k=0;k<3;k++){
-      const angle=k*.85;
-      meshes.push(mesh(tube(t=>{const a=TAU*t,x=2.0*Math.cos(a),y=1.72*Math.sin(a);return [x*Math.cos(angle)-y*Math.sin(angle),x*Math.sin(angle)+y*Math.cos(angle),.57*Math.sin(a*2+k)];},.012),[.48,.49,.36],1));
-    }
+    const meshes=anatomicalMeshes(model).map(m=>mesh(m.data,m.color,m.metal));
     function render(now:number) {
       if(disposed)return;
       const dt=last?Math.min(.05,(now-last)/1000):0;last=now;
@@ -109,20 +106,34 @@ export function ClinicalSculpture({ total, headline, onExplore }: { total:number
   const canvas=useRef<HTMLCanvasElement>(null),moving=useRef(true);
   const [paused,setPaused]=useState(()=>typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [fallback,setFallback]=useState(false);
+  const [loading,setLoading]=useState(true);
   useEffect(()=>{moving.current=!paused;},[paused]);
   useEffect(()=>{
     const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
     const change=()=>setPaused(mq.matches);mq.addEventListener?.('change',change);
     return ()=>mq.removeEventListener?.('change',change);
   },[]);
-  useEffect(()=>canvas.current?mountSculpture(canvas.current,()=>moving.current,()=>setFallback(true)):undefined,[]);
+  useEffect(()=>{
+    const controller=new AbortController();let cleanup:(()=>void)|undefined;
+    const fail=()=>{if(!controller.signal.aborted){setFallback(true);setLoading(false);}};
+    fetch('/anatomy/heart-bodyparts3d.glb',{signal:controller.signal,credentials:'same-origin'})
+      .then(res=>{if(!res.ok)throw Error('Anatomical asset unavailable');return res.arrayBuffer();})
+      .then(async buffer=>{
+        if(controller.signal.aborted)return;
+        const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),n=>n.toString(16).padStart(2,'0')).join('');
+        if(hash!=='b80a727d022a4ab07ccfcf15caccc228eaccb6d69ec0e72923324946ac35a946')throw Error('Model checksum mismatch');
+        if(controller.signal.aborted||!canvas.current)return;
+        cleanup=mountSculpture(canvas.current,buffer,()=>moving.current,fail);setLoading(false);
+      }).catch(fail);
+    return ()=>{controller.abort();cleanup?.();};
+  },[]);
   return <section className="se-visual-hero" aria-labelledby="studyedit-home-heading">
     <div className="se-visual-top"><span>UKMLA AKT / THE LEARNING ATLAS</span><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused} aria-label={paused?'Play sculpture motion':'Pause sculpture motion'}>{paused?<Play size={15}/>:<Pause size={15}/>}</button></div>
     <div className="se-sculpture-space" aria-hidden="true">
       <div className="se-sculpture-halo"/>
-      <canvas ref={canvas} className={fallback?'se-sculpture-hidden':''}/>
-      {fallback&&<svg viewBox="0 0 300 260" className="se-sculpture-fallback"><defs><radialGradient id="se-heart-color" cx=".32" cy=".25" r=".82"><stop stopColor="#e4a08a"/><stop offset="1" stopColor="#6e312e"/></radialGradient></defs><g fill="none" stroke="#a58e62" opacity=".55"><ellipse cx="150" cy="130" rx="116" ry="72" transform="rotate(35 150 130)"/><ellipse cx="150" cy="130" rx="116" ry="72" transform="rotate(-35 150 130)"/><ellipse cx="150" cy="130" rx="110" ry="75" transform="rotate(88 150 130)"/></g><path d="M145 87 C110 30 153 10 180 47 L188 85" fill="none" stroke="#c6a679" strokeWidth="12" strokeLinecap="round"/><path d="M150 224 C111 193 56 147 61 100 C65 62 111 52 150 91 C186 52 232 62 240 103 C250 151 187 198 150 224Z" fill="url(#se-heart-color)"/><path d="M147 91 C110 124 193 151 150 211 M125 128 Q91 140 106 166" stroke="#c6a679" strokeWidth="4" fill="none" strokeLinecap="round"/></svg>}
-      <span className="se-art-index">FIG. 01 / CLINICAL SCULPTURE</span>
+      <canvas ref={canvas} className={fallback||loading?'se-sculpture-hidden':''}/>
+      {(loading||fallback)&&<svg viewBox="0 0 300 260" className="se-sculpture-fallback"><g fill="none" stroke="#b7ab8b" opacity=".65"><ellipse cx="150" cy="130" rx="110" ry="63" transform="rotate(35 150 130)"/><ellipse cx="150" cy="130" rx="110" ry="63" transform="rotate(-35 150 130)"/><ellipse cx="150" cy="130" rx="110" ry="63" transform="rotate(90 150 130)"/></g><circle cx="150" cy="130" r="22" fill="#b7ab8b" opacity=".5"/></svg>}
+      <span className="se-art-index">{loading?'LOADING REFERENCE MODEL':fallback?'ABSTRACT LEARNING MOTIF':'FIG. 01 / BODY PARTS 3D'}</span>
     </div>
     <div className="se-visual-copy">
       <span className="se-visual-kicker">A different way to learn medicine.</span>
@@ -130,6 +141,7 @@ export function ClinicalSculpture({ total, headline, onExplore }: { total:number
       <p>Connect clinical concepts. Understand your mistakes. Know what to learn next.</p>
       <button type="button" onClick={onExplore} className="se-visual-explore"><span><strong>{total?total.toLocaleString('en-GB'):'Explore'}</strong><small>{total?'learning concepts':'the curriculum'}</small></span><ArrowDownRight size={21} aria-hidden="true"/></button>
     </div>
+    <div className="se-anatomy-credit"><a href="/anatomy/heart-attribution.txt" target="_blank" rel="noreferrer">BodyParts3D · CC BY 4.0 · model credits</a><span>Reference geometry · independent clinical review pending</span></div>
   </section>;
 }
 
