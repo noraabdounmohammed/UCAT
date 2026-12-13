@@ -136,12 +136,12 @@ export function ClinicalSculpture({ total, headline, onExplore }: { total:number
       <span className="se-art-index">{loading?'LOADING REFERENCE MODEL':fallback?'ABSTRACT LEARNING MOTIF':'FIG. 01 / BODY PARTS 3D'}</span>
     </div>
     <div className="se-visual-copy">
-      <span className="se-visual-kicker">A different way to learn medicine.</span>
+      
       <h1 id="studyedit-home-heading">{headline}</h1>
-      <p>Connect clinical concepts. Understand your mistakes. Know what to learn next.</p>
-      <button type="button" onClick={onExplore} className="se-visual-explore"><span><strong>{total?total.toLocaleString('en-GB'):'Explore'}</strong><small>{total?'learning concepts':'the curriculum'}</small></span><ArrowDownRight size={21} aria-hidden="true"/></button>
+      <p>Clinical cases, reasoning feedback and a curriculum that adapts to you.</p>
+      <button type="button" onClick={onExplore} className="se-visual-explore"><span><strong>{total?total.toLocaleString('en-GB'):'Explore'}</strong><small>{total?'UKMLA concepts to explore':'the curriculum'}</small></span><ArrowDownRight size={21} aria-hidden="true"/></button>
     </div>
-    <div className="se-anatomy-credit"><a href="/anatomy/heart-attribution.txt" target="_blank" rel="noreferrer">BodyParts3D · CC BY 4.0 · model credits</a><span>Reference geometry · independent clinical review pending</span></div>
+    <details className="se-anatomy-credit"><summary>About this anatomical model</summary><a href="/anatomy/heart-attribution.txt" target="_blank" rel="noreferrer">BodyParts3D · CC BY 4.0 · model credits</a><span> Reference geometry · independent clinical review pending.</span></details>
   </section>;
 }
 
