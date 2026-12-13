@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, SlidersHorizontal, Search, BookOpen, Brain, Layers, ChevronDown } from 'lucide-react';
 import { ConceptStoreProvider, useConceptStore } from '@/contexts/ConceptStoreContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApplePracticeSession } from '@/components/practice/ApplePracticeSession';
@@ -18,7 +18,7 @@ import {
 import { ProgressSyncService } from '@/services/progressSync';
 import { isEssentialConcept } from '@/utils/essentialCurriculum';
 import { getUserCurriculumId, migrateLegacyCurriculumState } from '@/utils/curriculumScope';
-import type { ConceptNode } from '@/types/conceptTypes';
+import type { ConceptNode, FilterCategory } from '@/types/conceptTypes';
 import { LEARNING_UPDATED_EVENT, readRecentSession, saveSessionLearning, type RecentSession } from '@/lib/sessionLearning';
 import { SessionLearningList } from '@/components/practice/SessionLearningList';
 import { GUEST_DEMO_CASES, isGuestDemoQuestion } from '@/lib/guestDemoCases';
@@ -144,6 +144,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     updateMastery,
     practiceError,
     filterOptions,
+    filterCategories,
     setPracticeSelection,
   } = useConceptStore();
 
@@ -152,7 +153,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const [guestDemoActive, setGuestDemoActive] = useState(!user && !initialDraftRef.current);
   const [restoredDraft, setRestoredDraft] = useState<LaunchSessionDraft | null>(initialDraftRef.current);
   const [activeFilters, setActiveFilters] = useState<FilterState | null>(() => initialDraftRef.current ? readActivePracticeScope(curriculumId) : null);
-  const [showHome, setShowHome] = useState(() => new URLSearchParams(window.location.search).get('home') === '1');
+  const [showHome, setShowHome] = useState(() => new URLSearchParams(window.location.search).get('home') === '1' || !initialDraftRef.current || Boolean(initialDraftRef.current.showReview));
   const [recentSession, setRecentSession] = useState<RecentSession | null>(() => readRecentSession(learnerScope));
   const [showSessionOrientation, setShowSessionOrientation] = useState(
     () => !initialDraftRef.current?.showReview && initialDraftRef.current?.reviewingQuestionIndex == null,
@@ -161,7 +162,8 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const syncingDraftRef = useRef(false);
   const previousConceptStateRef = useRef<Map<string, string>>(new Map());
   const [showFilters, setShowFilters] = useState(false);
-  const openFilters = useCallback(() => setShowFilters(true), []);
+  const [filterSeed, setFilterSeed] = useState<FilterState | null>(null);
+  const openFilters = useCallback(() => { setFilterSeed(null); setShowFilters(true); }, []);
   const closeFilters = useCallback(() => setShowFilters(false), []);
   const [exitRequestId, setExitRequestId] = useState(0);
   const [sessionInstance, setSessionInstance] = useState(0);
@@ -170,6 +172,46 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     currentIndex: initialDraftRef.current?.currentIndex || 0,
     answers: initialDraftRef.current?.answers || [],
   });
+
+
+  const [catalogAxis, setCatalogAxis] = useState<'areas' | 'conditions' | 'presentations' | 'facets'>('areas');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogExpanded, setCatalogExpanded] = useState(false);
+  const catalog = useMemo(() => {
+    let categories: FilterCategory[] = filterCategories || [];
+    let assignments: Record<string, string> = {};
+    try {
+      if (!categories.length) categories = JSON.parse(localStorage.getItem(curriculumId + '_filter_categories') || localStorage.getItem('filter_categories') || '[]');
+      assignments = JSON.parse(localStorage.getItem(curriculumId + '_filter_assignments') || localStorage.getItem('filter_assignments') || '{}');
+    } catch { /* catalogue stays available through the session builder */ }
+    const find = (...terms: string[]) => categories.find(c => terms.some(t => (c.name + ' ' + c.id).toLowerCase().includes(t)))?.id;
+    const ids = { areas: find('specialty', 'system'), conditions: find('condition'), presentations: find('presentation'), facets: find('skill', 'facet', 'other', 'topic') };
+    const map = new Map<string, {id: string; count: number; covered: number}>();
+    let covered = 0, strong = 0, weak = 0, essential = 0;
+    for (const c of concepts || []) {
+      const md = c.mastery_data;
+      const seen = Boolean(Number(md?.attempts || 0) || Number(md?.mastery_level || 0));
+      if (seen) covered++;
+      if (Number(md?.mastery_level || 0) === 2) strong++;
+      if (Number(md?.mastery_level || 0) === 1) weak++;
+      if (isEssentialConcept(c)) essential++;
+      for (const tag of new Set(c.custom_filters || [])) {
+        const value = map.get(tag) || {id: tag, count: 0, covered: 0};
+        value.count++;
+        if (seen) value.covered++;
+        map.set(tag, value);
+      }
+    }
+    const all = Array.from(map.values());
+    const groups = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, id ? all.filter(x => assignments[x.id] === id).sort((a,b) => b.count-a.count || a.id.localeCompare(b.id)) : []])) as Record<'areas'|'conditions'|'presentations'|'facets', Array<{id:string;count:number;covered:number}>>;
+    return {total: (concepts || []).length, covered, strong, weak, essential, groups};
+  }, [concepts, curriculumId, filterCategories]);
+  const catalogMatches = useMemo(() => catalog.groups[catalogAxis].filter(x => filterLabel(x.id).toLowerCase().includes(catalogSearch.trim().toLowerCase())), [catalog, catalogAxis, catalogSearch]);
+  const browseScope = (axis?: 'areas'|'conditions'|'presentations'|'facets', id?: string, status?: string, essentials = false) => {
+    const seed: FilterState = { size: 5, statuses: [status || 'any'], areas: [], conditions: ['any'], presentations: ['any'], facets: ['any'], essentialsOnly: essentials };
+    if (axis && id) seed[axis] = [id];
+    setFilterSeed(seed); setShowFilters(true);
+  };
 
   const sessionCount = user ? 5 : 3;
   const hasEvidence = useMemo(
@@ -387,12 +429,10 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                 <section aria-labelledby="studyedit-home-heading">
                   <div className="text-[13px] font-bold uppercase tracking-[0.16em]" style={{ color: P.muted }}>UKMLA AKT</div>
                   <h1 id="studyedit-home-heading" className="mt-3 max-w-[650px] text-[36px] font-light leading-[1.05] tracking-[-0.04em] sm:text-[46px]" style={{ color: P.espresso, fontFamily: "'Fraunces', serif" }}>
-                    {hasEvidence ? 'Your next session' : 'Learn to think clinically.'}
+                    {hasEvidence ? 'Your learning space.' : 'Learn to think clinically.'}
                   </h1>
                   <p className="mt-4 max-w-[620px] text-[16px] leading-7" style={{ color: P.muted }}>
-                    {hasEvidence
-                      ? <>Work through clinical cases.<br />Learn from your mistakes.</>
-                      : <>Connect the clues. Explain your thinking.<br />Your AI tutor helps you understand why.</>}
+                    An adaptive UKMLA AKT tutor. Explore the curriculum, practise clinical decisions and find out what to learn next.
                   </p>
 
                   <button
@@ -404,7 +444,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     style={{ backgroundColor: P.espresso, color: P.cream, boxShadow: '0 12px 30px rgba(31,20,12,.12)' }}
                   >
                     <span className="flex items-center justify-between gap-4 text-[14px] font-semibold">
-                      <span style={{ color: '#D9CCB6' }}>{resumable ? 'Pick up where you left off' : !user ? 'Try your tutor' : 'Recommended for you'}</span>
+                      <span style={{ color: '#D9CCB6' }}>{resumable ? 'Pick up where you left off' : !user ? 'Free sample session' : 'Recommended for you'}</span>
                       <span className="shrink-0" style={{ color: '#F4ECDF' }}>
                         {resumable ? `${restoredDraft?.questions.length} cases` : !user ? '3 cases · about 6 min' : recommendedReady ? `${recommendedPlan.count} ${recommendedPlan.count === 1 ? 'case' : 'cases'} · about ${recommendedMinutes} min` : 'Preparing…'}
                       </span>
@@ -412,9 +452,9 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     <span className="mt-5 flex items-end gap-4">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[21px] font-bold leading-tight">
-                          {resumable ? 'Resume session' : !user ? (hasEvidence ? 'Replay demo' : 'Try 3 cases') : 'Start session'}
+                          {resumable ? 'Resume session' : !user ? 'Try clinical practice' : 'Start adaptive session'}
                         </span>
-                        <span className="mt-2 block text-[15px] leading-6" style={{ color: '#D9CCB6' }}>{resumable ? `${restoredDraft?.answers.length} of ${restoredDraft?.questions.length} answered` : recommendedReason}</span>
+                        <span className="mt-2 block text-[15px] leading-6" style={{ color: '#D9CCB6' }}>{resumable ? `${restoredDraft?.answers.length} of ${restoredDraft?.questions.length} answered` : !user ? 'Experience the reasoning tutor · no account needed' : recommendedReason}</span>
                       </span>
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ backgroundColor: P.cream, color: P.espresso }}>
                         <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -431,13 +471,58 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     <SlidersHorizontal className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[17px] font-bold" style={{ color: P.espresso }}>Tailor your session</span>
-                      <span className="mt-1 block text-[15px] leading-5" style={{ color: P.muted }}>By topic or skill</span>
+                      <span className="mt-1 block text-[15px] leading-5" style={{ color: P.muted }}>Specialty, condition, presentation or skill</span>
                     </span>
                     <ArrowRight className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
                   </button>
                 </section>
 
-                <section className="mt-7 border-t pt-6" style={{ borderColor: P.line }} aria-labelledby="curriculum-assurance-heading">
+
+                <section className="mt-7" aria-labelledby="curriculum-explore-heading">
+                  <div className="flex items-end justify-between gap-3">
+                    <div><div className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#746354]">Your learning map</div>
+                    <h2 id="curriculum-explore-heading" className="mt-1 text-[28px] leading-tight tracking-tight" style={{fontFamily:"'Fraunces', serif"}}>Explore the curriculum.</h2></div>
+                    <BookOpen className="mb-1 h-6 w-6 shrink-0 text-[#746354]" aria-hidden="true" />
+                  </div>
+                  <div className="mt-4 rounded-[22px] border border-[#D9CCB6] bg-[#FFFDF8] p-4 sm:p-5">
+                    <div className="flex items-end justify-between gap-3">
+                      <div><div className="text-[36px] font-light leading-none tracking-tight text-[#1F140C]" style={{fontFamily:"'Fraunces', serif"}}>{catalog.total ? catalog.total.toLocaleString('en-GB') : '—'}</div><div className="mt-1 text-sm font-medium text-[#746354]">UKMLA learning concepts</div></div>
+                      <div className="text-right"><div className="text-[24px] font-semibold text-[#46563D]">{catalog.total ? Math.round(100*catalog.covered/catalog.total) : 0}%</div><div className="text-xs text-[#746354]">encountered</div></div>
+                    </div>
+                    <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-[#E8DCC4]" aria-label={catalog.total ? catalog.covered+' of '+catalog.total+' concepts encountered' : 'Curriculum loading'}>
+                      <div style={{width:catalog.total ? (100*catalog.strong/catalog.total)+'%' : '0%',background:'#8FA379'}}/>
+                      <div style={{width:catalog.total ? (100*Math.max(0,catalog.covered-catalog.strong)/catalog.total)+'%' : '0%',background:'#D8AAA1'}}/>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-left">
+                      <button type="button" onClick={()=>browseScope(undefined,undefined,'cold')} className="rounded-lg border border-[#E8DCC4] p-2.5 text-left hover:bg-[#F4ECDF]"><strong className="block text-[17px]">{(catalog.total-catalog.covered).toLocaleString('en-GB')}</strong><span className="text-[12px] text-[#746354]">Unseen ↗</span></button>
+                      <button type="button" onClick={()=>browseScope(undefined,undefined,'weak')} className="rounded-lg border border-[#E8DCC4] p-2.5 text-left hover:bg-[#F4ECDF]"><strong className="block text-[17px] text-[#9A5148]">{catalog.weak.toLocaleString('en-GB')}</strong><span className="text-[12px] text-[#746354]">Weak ↗</span></button>
+                      <div className="rounded-lg border border-[#E8DCC4] p-2.5"><strong className="block text-[17px] text-[#46563D]">{catalog.strong.toLocaleString('en-GB')}</strong><span className="text-[12px] text-[#746354]">Strong</span></div>
+                    </div>
+                    <p className="mt-3 text-[12px] leading-5 text-[#746354]">Encountered is coverage, not an exam-readiness score. Strong and weak reflect recorded answer history.</p>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Browse curriculum by">
+                    {([['areas','Specialties'],['conditions','Conditions'],['presentations','Presentations'],['facets','Skills']] as const).map(([axis,label])=><button key={axis} type="button" aria-pressed={catalogAxis===axis} onClick={()=>{setCatalogAxis(axis);setCatalogSearch('');setCatalogExpanded(false)}} className={'rounded-full border px-3 py-2 text-[13px] font-semibold '+(catalogAxis===axis?'border-[#1F140C] bg-[#1F140C] text-[#FAF5EC]':'border-[#D9CCB6] bg-[#FFFDF8] text-[#49382B]')}>{label}{catalog.groups[axis].length>0?' '+catalog.groups[axis].length:''}</button>)}
+                  </div>
+                  <label className="mt-3 flex items-center gap-2 rounded-xl border border-[#D9CCB6] bg-[#FFFDF8] px-3 py-2"><Search className="h-4 w-4 shrink-0 text-[#746354]" aria-hidden="true"/><input aria-label="Search selected curriculum category" className="w-full bg-transparent py-2 text-[15px] outline-none" placeholder={'Find '+({areas:'a specialty',conditions:'a condition',presentations:'a presentation',facets:'a skill'}[catalogAxis])+'…'} value={catalogSearch} onChange={e=>{setCatalogSearch(e.target.value);setCatalogExpanded(false)}}/></label>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {catalogMatches.slice(0,catalogExpanded?catalogMatches.length:6).map(item=><button key={item.id} type="button" onClick={()=>browseScope(catalogAxis,item.id)} className="flex min-h-[62px] items-center gap-3 rounded-xl border border-[#E0D4C2] bg-[#FFFDF8] px-4 py-3 text-left hover:bg-[#FAF5EC]">
+                      <div className="min-w-0 flex-1"><div className="font-semibold leading-5">{filterLabel(item.id)}</div><div className="mt-1 text-xs text-[#746354]">{item.count.toLocaleString('en-GB')} concepts · {Math.round(100*item.covered/item.count)}% encountered</div></div><ArrowRight className="h-4 w-4 shrink-0 text-[#746354]" aria-hidden="true"/>
+                    </button>)}
+                  </div>
+                  {!catalogMatches.length&&<p className="mt-3 text-sm text-[#746354]">{catalogSearch?'No matches in this category.':catalog.total?'Open the session builder to browse available filters.':'Loading your curriculum…'}</p>}
+                  {catalogMatches.length>6&&<button type="button" onClick={()=>setCatalogExpanded(v=>!v)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#D9CCB6] text-sm font-semibold">{catalogExpanded?'Show fewer':'View all '+catalogMatches.length}<ChevronDown className={'h-4 w-4 '+(catalogExpanded?'rotate-180':'')} aria-hidden="true"/></button>}
+                </section>
+                <section className="mt-8 border-t border-[#E8DCC4] pt-6" aria-labelledby="ways-heading">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#746354]">Choose your approach</div>
+                  <h2 id="ways-heading" className="mt-1 text-[26px]" style={{fontFamily:"'Fraunces', serif"}}>Make every session count.</h2>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <button type="button" onClick={()=>resumable?resumeSession():startRecommended()} disabled={!resumable&&!recommendedReady} className="rounded-xl border border-[#D9CCB6] bg-[#FFFDF8] p-4 text-left disabled:opacity-50"><Brain className="h-5 w-5 text-[#647951]" aria-hidden="true"/><strong className="mt-2 block">{user?'Adaptive practice':'Try the tutor'}</strong><span className="mt-1 block text-sm leading-5 text-[#746354]">{user?'Work on concepts selected from your learning history.':'Three sample clinical cases with reasoning feedback.'}</span></button>
+                    <button type="button" onClick={()=>browseScope(undefined,undefined,undefined,true)} className="rounded-xl border border-[#D9CCB6] bg-[#FFFDF8] p-4 text-left"><Layers className="h-5 w-5 text-[#9A5148]" aria-hidden="true"/><strong className="mt-2 block">Essentials first</strong><span className="mt-1 block text-sm leading-5 text-[#746354]">{catalog.essential?catalog.essential.toLocaleString('en-GB')+' prioritised concepts. ':'Prioritise core content. '}Focus your session.</span></button>
+                  </div>
+                  {!user&&<button type="button" onClick={()=>navigate('/signin?mode=signup&reason=save&next=/?home=1')} className="mt-3 w-full rounded-xl border border-[#D9CCB6] p-3 text-left text-sm font-semibold">Create an account to save your learning history <span aria-hidden="true">→</span></button>}
+                </section>
+
+                <section className="mt-9 border-t pt-6" style={{ borderColor: P.line }} aria-labelledby="curriculum-assurance-heading">
                   <div className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: P.muted }}>Curriculum & reliability</div>
                   <h2 id="curriculum-assurance-heading" className="mt-2 text-[20px] font-semibold" style={{ color: P.espresso }}>Know what your practice is based on</h2>
                   <p className="mt-2 max-w-[620px] text-[14px] leading-6" style={{ color: P.muted }}>StudyEdit organises practice around UKMLA concepts, but complete alignment with every GMC content-map entry and independent clinical review of every generated question have not yet been established. Check each case's sources and review status in its More options menu.</p>
@@ -529,7 +614,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
         isOpen={showFilters}
         onClose={closeFilters}
         onApplyFilters={startFilteredSession}
-        initialFilters={activeFilters}
+        initialFilters={filterSeed || activeFilters}
       />
     </main>
   );
