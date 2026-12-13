@@ -239,6 +239,8 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
   const [presentationExpanded, setPresentationExpanded] = useState(false);
   const [facetExpanded, setFacetExpanded] = useState(false);
   const [areaOpen, setAreaOpen] = useState(true);
+  const [filterTab,setFilterTab]=useState('specialty');
+  useEffect(()=>{if(isOpen)setFilterTab('specialty');},[isOpen]);
 
   const cid = curriculumId || 'default';
 
@@ -402,11 +404,11 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
 
   const available = filteredPool.length;
   const selectedCount = Math.min(size, available);
-  const firstPassEstimate = formatFirstPassRange(scopeStats.unseen * 2);
+
   const sessionEstimate = formatCompactTime(selectedCount * 2);
   const greenEnd = scopeStats.strongPct;
   const blushEnd = Math.min(100, scopeStats.strongPct + scopeStats.needsWorkPct);
-  const untouched = scopeStats.covered === 0 && scopeStats.total > 0;
+
   const catalogLoading = concepts.length === 0 && (isLoading || !retryingCatalog);
 
   const handleStart = () => {
@@ -434,17 +436,14 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
       <div role="dialog" aria-modal="true" aria-labelledby="practice-filter-title" className="se-filter-atlas flex h-[100dvh] w-full flex-col overflow-hidden rounded-none shadow-[0_-18px_60px_rgba(31,20,12,0.16)] md:h-[88vh] md:max-w-[680px] md:rounded-[24px] md:border" style={{ backgroundColor: T.cream, borderColor: 'rgba(217,204,182,.8)', fontFamily: "'Inter', sans-serif", animation: 'studyedit-sheet-in 260ms cubic-bezier(.2,.8,.2,1) both' }} onClick={e => e.stopPropagation()}>
         <div className="se-filter-heading shrink-0 px-6 pb-4 pt-[calc(env(safe-area-inset-top)+10px)] md:pt-6">
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0"><h1 id="practice-filter-title" className="text-[31px] leading-[1.03] tracking-[-0.035em]" style={{ fontFamily: "'Fraunces', serif", fontWeight: 300, color: T.cream }}>Design <em style={{ color: T.blush }}>your session.</em></h1><p className="mt-2 text-[13px] leading-5" style={{ color: T.cream }}>Explore the curriculum. Choose a scope. We adapt within it.</p></div>
+            <div className="min-w-0"><h1 id="practice-filter-title" className="text-[31px] leading-[1.03] tracking-[-0.035em]" style={{ fontFamily: "'Fraunces', serif", fontWeight: 400, color: T.ink }}>Choose what to study</h1><p className="mt-2 text-[13px] leading-5" style={{ color: T.inkMuted }}>Combine filters or leave them open for adaptive practice.</p></div>
             <button onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition active:scale-[0.96]" style={{ borderColor: T.line, color: T.inkMuted, backgroundColor: 'rgba(255,253,248,.55)' }} aria-label="Close practice builder"><X className="h-[18px] w-[18px]" /></button>
           </div>
         </div>
 
-        <nav className="se-filter-nav shrink-0" aria-label="Jump to session settings">{[{id:"scope",label:"Scope"},{id:"specialty",label:"Specialty",show:!!areas.length},{id:"condition",label:"Condition",show:!!conditions.length},{id:"presentation",label:"Presentation",show:!!presentations.length},{id:"skill",label:"Skill",show:!!facets.length},{id:"length",label:"Length"}].filter(item=>item.show!==false).map(item=><button type="button" key={item.id} onClick={()=>document.getElementById("se-filter-"+item.id)?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}>{item.label}</button>)}</nav>
-        <div className="se-filter-scroll flex flex-1 flex-col overflow-y-auto px-6 pb-5">
-          <section id="se-filter-length" className="se-filter-length py-5">
-            <div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>A session of</div>
-            <div className="flex items-center justify-between gap-4"><div className="flex items-center rounded-full border p-1.5" style={{ backgroundColor: 'rgba(244,236,223,.72)', borderColor: T.line }}><button onClick={() => setSize(Math.max(5, size - 5))} disabled={size <= 5} className="flex h-9 w-9 items-center justify-center rounded-full text-lg transition hover:bg-white/40 disabled:opacity-25" aria-label="Five fewer concepts">−</button><span className="min-w-[108px] text-center text-[21px]" style={{ fontFamily: "'Fraunces', serif", color: T.ink }}>{size}<em className="ml-1.5 text-[12px]" style={{ color: T.inkMuted }}>concepts</em></span><button onClick={() => setSize(Math.min(50, size + 5))} disabled={size >= 50} className="flex h-9 w-9 items-center justify-center rounded-full text-lg transition hover:bg-white/40 disabled:opacity-25" aria-label="Five more concepts">+</button></div><span className="shrink-0 text-[13px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>≈ {formatCompactTime(size * 2)}</span></div>
-          </section>
+        <nav className="se-filter-nav se-filter-v3-nav shrink-0" aria-label="Filter category">{[{id:'specialty',label:'Specialty'},{id:'condition',label:'Condition'},{id:'presentation',label:'Presentation'},{id:'skill',label:'Skill'},{id:'scope',label:'Priority'}].map(item=><button type="button" key={item.id} aria-pressed={filterTab===item.id} onClick={()=>setFilterTab(item.id)}>{item.label}</button>)}</nav>
+        <div data-tab={filterTab} className="se-filter-scroll se-filter-v3-scroll flex flex-1 flex-col overflow-y-auto px-6 pb-5">
+
 
           {concepts.length === 0 ? (
             <section className="border-t py-10 text-center" style={{ borderColor: T.lineSoft }} aria-live="polite">
@@ -461,7 +460,7 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
                 {sStatus.has('cold') && <div className="mt-2 text-[11px] leading-4" style={{ color: T.inkMuted }}>Unseen starts with concepts you have not encountered and spreads you across new conditions and presentations before extra depth.</div>}
               </section>
 
-              <section className="border-t py-5" style={{ borderColor: T.lineSoft }}>
+              <section id="se-filter-essentials" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}>
                 <div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Prioritise the essentials</div>
                 <button type="button" aria-pressed={essentialsOnly} onClick={() => setEssentialsOnly(value => !value)} className="flex w-full items-center justify-between rounded-[16px] border px-4 py-4 text-left transition active:scale-[0.995]" style={{ borderColor: essentialsOnly ? T.espresso : T.line, backgroundColor: essentialsOnly ? T.espresso : 'rgba(255,253,248,.52)', color: essentialsOnly ? T.cream : T.ink }}><div className="min-w-0 pr-3"><div className="flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" style={{ color: essentialsOnly ? T.blush : T.blushDeep }}>✦</span><span>Essentials only</span></div><div className="mt-1 text-[11px] leading-4" style={{ color: essentialsOnly ? '#DCCFC0' : T.inkMuted }}>Bread-and-butter conditions and presentations first. Your adaptive ranking still works inside this scope.</div></div><span className="shrink-0 text-[12px] italic" style={{ fontFamily: "'Fraunces', serif", color: essentialsOnly ? T.blush : T.inkMuted }}>{essentialCount.toLocaleString('en-GB')}</span></button>
               </section>
@@ -479,31 +478,9 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
 
         <div className="shrink-0 border-t px-6 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-2" style={{ borderColor: T.lineSoft, backgroundColor: 'rgba(244,236,223,.98)', boxShadow: '0 -14px 30px rgba(31,20,12,.07)' }}>
           {concepts.length > 0 && !!active.length && <div className="-mx-1 mb-2 flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{active.map(item => <button key={`${item.type}-${item.value}`} onClick={() => removeActive(item)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10.5px] font-medium" style={{ borderColor: T.line, backgroundColor: 'rgba(255,253,248,.72)', color: T.ink }}><span>{item.label}</span><span style={{ color: T.inkMuted }}>×</span></button>)}<button onClick={reset} className="shrink-0 rounded-full px-2 py-1.5 text-[10.5px] font-semibold" style={{ color: T.inkMuted }}>Reset</button></div>}
-          {concepts.length > 0 && <div className="mb-2 px-1">
-            <div className="text-[8.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: T.inkMuted }}>Your selected learning scope</div>
-            <div className="mt-0.5 flex items-end justify-between gap-3">
-              <div className="min-w-0 text-[10px]" style={{ color: T.inkMuted }}>{untouched ? `Not started · ${scopeStats.total} concepts` : `${scopeStats.covered}/${scopeStats.total} encountered`}</div>
-              {!untouched && <div className="shrink-0 text-right"><span className="text-[18px] leading-none" style={{ fontFamily: "'Fraunces', serif", color: T.ink }}>{scopeStats.coveragePct}%</span><span className="ml-1.5 text-[9px] uppercase tracking-[0.08em]" style={{ color: T.inkMuted }}>covered</span></div>}
-            </div>
-
-            <div className="mt-2 h-[6px] w-full overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255,253,248,.95)' }}><div className="h-full w-full" style={{ background: `linear-gradient(90deg, rgba(143,163,121,.72) 0%, rgba(143,163,121,.72) ${greenEnd}%, rgba(229,168,157,.72) ${greenEnd}%, rgba(229,168,157,.72) ${blushEnd}%, rgba(255,253,248,.95) ${blushEnd}%, rgba(255,253,248,.95) 100%)` }} /></div>
-
-            {untouched ? (
-              <div className="mt-1.5 text-[10px]" style={{ color: T.inkMuted }}><strong style={{ color: T.ink }}>{firstPassEstimate}</strong> for a first pass</div>
-            ) : (
-              <>
-                <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[9.8px]" style={{ color: T.inkMuted }}><span><strong style={{ color: T.sageDeep }}>{scopeStats.strong}</strong> strong</span><span><strong style={{ color: T.blushDeep }}>{scopeStats.needsWork}</strong> need work</span><span><strong style={{ color: T.ink }}>{scopeStats.unseen}</strong> unseen</span></div>
-                <div className="mt-1 text-[9.8px]" style={{ color: T.inkMuted }}>{scopeStats.unseen > 0 ? `${firstPassEstimate} of unseen content left` : 'First pass complete'}</div>
-              </>
-            )}
-
-            <div className="mt-1.5 flex items-center justify-between gap-3 border-t pt-1.5 text-[10px]" style={{ borderColor: T.lineSoft, color: T.inkMuted }}>
-              <span>This session</span>
-              <span className="shrink-0 font-medium" style={{ color: T.ink }}>{selectedCount} concepts · ~{sessionEstimate}</span>
-            </div>
-          </div>}
+          {concepts.length > 0 && <div className="se-filter-v3-summary" aria-live="polite"><div><strong>{available.toLocaleString('en-GB')}</strong><span> matching concepts</span>{scopeStats.covered>0&&<small>{scopeStats.coveragePct}% encountered in scope</small>}</div><div className="se-filter-v3-length"><button type="button" onClick={()=>setSize(v=>Math.max(5,v-5))} disabled={size<=5} aria-label="Five fewer concepts">−</button><span>{size}<small>concepts</small></span><button type="button" onClick={()=>setSize(v=>Math.min(50,v+5))} disabled={size>=50} aria-label="Five more concepts">+</button></div></div>}
           {concepts.length > 0 && available === 0 && <div className="mb-2 text-center text-[12px]" style={{ color: T.inkMuted }}>Nothing matches this combination yet. Remove one filter.</div>}
-          <button onClick={handleStart} disabled={available === 0 || concepts.length === 0} className="flex w-full items-center justify-center gap-3 rounded-full py-[16px] text-[15px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed" style={{ backgroundColor: available && concepts.length > 0 ? T.espresso : T.inkMuted, color: T.cream, boxShadow: available && concepts.length > 0 ? '0 8px 22px rgba(31,20,12,.14)' : 'none' }}><span>{concepts.length === 0 ? (catalogLoading ? 'Loading curriculum…' : 'Retry loading above') : `Begin ${selectedCount}-concept session`}</span>{concepts.length > 0 && <span aria-hidden="true" style={{ color: T.blush }}>→</span>}</button>
+          <button onClick={handleStart} disabled={available === 0 || concepts.length === 0} className="flex w-full items-center justify-center gap-3 rounded-full py-[16px] text-[15px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed" style={{ backgroundColor: available && concepts.length > 0 ? T.espresso : T.inkMuted, color: T.cream, boxShadow: available && concepts.length > 0 ? '0 8px 22px rgba(31,20,12,.14)' : 'none' }}><span>{concepts.length === 0 ? (catalogLoading ? 'Loading curriculum…' : 'Retry loading above') : `Start ${selectedCount} concepts · ~${sessionEstimate}`}</span>{concepts.length > 0 && <span aria-hidden="true" style={{ color: T.blush }}>→</span>}</button>
         </div>
       </div>
     </div>
