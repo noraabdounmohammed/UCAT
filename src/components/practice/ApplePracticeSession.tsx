@@ -12,6 +12,8 @@ import type { ConfidenceLevel, TutorTurn } from './UkmlaSBAQuestion';
 import { readLaunchSessionDraft, writeLaunchSessionDraft } from '@/lib/launchSessionDraft';
 import { saveSessionLearning } from '@/lib/sessionLearning';
 import { track } from '@/instrumentation/events';
+import { LiveCoach, type CoachAnswer } from './LiveCoach';
+import { coachInvite, toCoachCase, type CoachCase } from '@/lib/liveCoach';
 
 interface PracticeSessionProps {
   questions: QuestionData[];
@@ -55,6 +57,8 @@ export function ApplePracticeSession({
   const [showReview, setShowReview] = useState(Boolean(initialDraft?.showReview));
   const [activeQuestions, setActiveQuestions] = useState<QuestionData[]>(initialDraft?.questions || questions);
   const [sessionKey, setSessionKey] = useState(0);
+  const [voiceCases,setVoiceCases]=useState<CoachCase[]|null>(null);
+  const voiceSaved=useRef(new Set<string>());
   const [reviewingQuestionIndex, setReviewingQuestionIndex] = useState<number | null>(initialDraft?.reviewingQuestionIndex ?? null);
   const sessionStartedAtRef = useRef(initialDraft?.startedAt || Date.now());
   const completionRecordedRef = useRef(Boolean(initialDraft?.showReview));
@@ -228,6 +232,8 @@ export function ApplePracticeSession({
   }, [currentIndex]);
 
   const handleRetryIncorrect = () => {
+    voiceSaved.current.clear();
+    setVoiceCases(null);
     const incorrectIndices = sessionAnswers.filter(a => !a.isCorrect).map(a => a.questionIndex);
     const incorrectQuestions = incorrectIndices.map(i => activeQuestions[i]).filter(Boolean);
     if (incorrectQuestions.length === 0) return;
@@ -335,6 +341,28 @@ export function ApplePracticeSession({
     );
   }
 
+  const openVoice=()=>{
+    const cases:CoachCase[]=[];
+    for(let i=currentIndex;i<activeQuestions.length&&cases.length<30;i++){
+      const q=toCoachCase(activeQuestions[i],i);
+      if(!q||sessionAnswers.some(a=>a.questionIndex===i)||cases.some(c=>c.id===q.id))break;
+      cases.push(q);
+    }
+    if(cases.length)setVoiceCases(cases);
+  };
+  const submitVoice=(a:CoachAnswer)=>{
+    const q=voiceCases?.find(x=>x.id===a.id);
+    if(!q||a.assisted||voiceSaved.current.has(q.id)||sessionAnswers.some(x=>x.questionIndex===q.position)||activeQuestions[q.position]?.id!==q.id)return;
+    voiceSaved.current.add(q.id);
+    const correct=a.choice===q.correct;
+    const selectedOption=q.optionIds[a.choice];
+    const original=activeQuestions[q.position];
+    const topic=String(original.topic||original.title||'');
+    setSessionAnswers(prev=>prev.some(x=>x.questionIndex===q.position)?prev:[...prev,{questionIndex:q.position,isCorrect:correct,topic,selectedOption,confidence:a.confidence}]);
+    try { localStorage.setItem('question_progress_'+learnerScope+'_'+q.id,JSON.stringify({status:correct?'correct':'incorrect',topic,skill:Array.isArray(original.tags)?String(original.tags[0]||''):'Unknown Skill',section:section||'Unknown Section',learnerScope,timestamp:new Date().toISOString()})); } catch {}
+    onAnswerSubmit?.(q.id,correct,selectedOption,a.confidence);
+  };
+  if(voiceCases){return <div className="flex h-screen flex-col overflow-hidden bg-[#F4ECDF]"><LiveCoach cases={voiceCases} invite={coachInvite()} onAnswer={submitVoice} onPosition={setCurrentIndex} onReturn={completed=>{if(completed){const end=voiceCases[voiceCases.length-1].position;if(end+1<activeQuestions.length)setCurrentIndex(end+1);else setShowReview(true)}setVoiceCases(null)}}/></div>}
   const isSba = questionContent.format === 'flashcard' || questionContent.format === 'sba' || questionContent.format === 'ukmla_sba';
 
   return (
@@ -365,6 +393,9 @@ export function ApplePracticeSession({
         </header>
       )}
 
+      {coachInvite() && !sessionAnswers.some(a=>a.questionIndex===currentIndex) && toCoachCase(currentQuestion,currentIndex) && (
+        <div className="flex justify-end border-b border-[#E8DCC4] bg-[#F4ECDF] px-4 py-2"><button type="button" onClick={openVoice} className="min-h-[44px] rounded-full border border-[#C3CDB5] bg-[#E2E9D5] px-4 text-sm font-semibold text-[#344B36]">🎧 Live tutor · Beta</button></div>
+      )}
       <div className={isSba ? 'flex-1 overflow-y-auto' : 'flex-1 overflow-auto'} ref={containerRef}>
         <QuestionRenderer
           key={`${sessionKey}-${currentIndex}`}
@@ -403,7 +434,7 @@ export function ApplePracticeSession({
           onRestartWithFilters={onRestartWithFilters}
           onTutorTurnsChange={recordTutorTurns}
           onPassedChecksChange={recordPassedChecks}
-          restoredAnswer={sessionKey === 0 ? initialDraft?.answers.find(answer => answer.questionIndex === currentIndex) : undefined}
+          restoredAnswer={voiceSaved.current.has(questionId) ? sessionAnswers.find(answer => answer.questionIndex === currentIndex) : sessionKey === 0 ? initialDraft?.answers.find(answer => answer.questionIndex === currentIndex) : undefined}
         />
       </div>
 
