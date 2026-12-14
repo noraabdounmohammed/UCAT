@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, MoreHorizontal, Send, X } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, Send, X, AudioLines } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { generateAIResponse, generateAIResponseStream, QuestionContext } from '@/services/openai';
+import { useSbaLiveVoice, hasSbaVoice, type VoiceTurn } from './useSbaLiveVoice';
+import { matchSpokenOption, normalizeViva } from './vivaQuestions';
 import { TutorVoiceControls } from './TutorVoiceControls';
 import type { FilterState } from './PracticeFilterModalParchment';
 import type { QuestionData } from './questionTypes';
@@ -34,6 +36,8 @@ interface UkmlaSBAQuestionProps {
   onTutorTurnsChange?: (turns: TutorTurn[]) => void;
   onPassedChecksChange?: (passedChecks: number) => void;
   footerControl?: React.ReactNode;
+  liveEnabled?: boolean;
+  onLiveChange?: (enabled:boolean)=>void;
 }
 
 export type ConfidenceLevel = 'know' | 'unsure' | 'guess';
@@ -309,7 +313,12 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
   onTutorTurnsChange,
   onPassedChecksChange,
   footerControl,
+  liveEnabled = false,
+  onLiveChange,
 }) => {
+  const liveRef=useRef(liveEnabled);liveRef.current=liveEnabled;
+  const submittedRef=useRef(preSubmitted);
+  const [voicePrompt,setVoicePrompt]=useState({count:0,text:''});
   const [selectedOption, setSelectedOption] = useState<string | null>(preSelectedAnswer || null);
   const [committedAnswer, setCommittedAnswer] = useState<string | null>(preSubmitted ? preSelectedAnswer || null : null);
   const [hasSubmitted, setHasSubmitted] = useState(preSubmitted);
@@ -346,6 +355,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
   };
 
   useEffect(() => {
+    submittedRef.current=preSubmitted;
     if (preSubmitted) {
       setSelectedOption(preSelectedAnswer || null);
       setCommittedAnswer(preSelectedAnswer || null);
@@ -359,6 +369,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
           setSelectedOption(parsed.selectedOption || null);
           setCommittedAnswer(parsed.hasSubmitted ? parsed.selectedOption || null : null);
           setHasSubmitted(Boolean(parsed.hasSubmitted));
+          submittedRef.current=Boolean(parsed.hasSubmitted);
           setQuestionExpanded(!parsed.hasSubmitted);
         } catch {
           setSelectedOption(null);
@@ -457,7 +468,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
     if (preSubmitted) return;
     clearAdvanceTimer();
     setAdvancePending(true);
-    advanceTimerRef.current = window.setTimeout(handleNext, 3200);
+    if (!liveRef.current) advanceTimerRef.current = window.setTimeout(handleNext, 3200);
   };
 
   const cancelAdvance = () => {
@@ -662,8 +673,9 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
   };
 
   const handleCheckAnswer = (confidence?: ConfidenceLevel) => {
-    if (!selectedOption || hasSubmitted) return;
+    if (!selectedOption || hasSubmitted || submittedRef.current) return;
     if (collectConfidence && !confidence) return;
+    submittedRef.current=true;
     const correct = selectedOption === correctAnswerId;
     const startedAt = Date.now();
     setAnswerStartedAt(startedAt);
@@ -678,6 +690,51 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
     void runTutor(undefined, false, selectedOption, startedAt, undefined, false, confidence || null);
   };
 
+  // Same question state and submission path for speech and touch. No separate score.
+  const requestVoiceRetry=(text:string)=>setVoicePrompt(previous=>({count:previous.count+1,text}));
+  const voiceOptions=options.map(o=>String(o.text));
+  const voiceOptionRead=options.map(o=>String(o.id)+'. '+String(o.text)).join('. ');
+  const requiresVisual=Boolean(question.table||question.chart||question.data_block||question.image_url||question.image||question.imageUrl||/\\b(?:image|diagram|figure|chart|table|radiograph|tracing) (?:above|below|shown|provided)\\b/i.test(rawQuestionContent+' '+askLine));
+  const voiceTurn:VoiceTurn|null=!liveEnabled||tutorBusy?null:!hasSubmitted?
+    selectedOption?{
+      key:'confidence-'+selectedOption+'-'+voicePrompt.count,
+      text:(voicePrompt.text?voicePrompt.text+' ':'')+'You selected '+(options.find(o=>o.id===selectedOption)?.text||selectedOption)+'. '+(collectConfidence?'How sure are you? Say knew it, unsure, guessed, or change answer.':'Say confirm or change answer.'),
+      onHeard:text=>{
+        const s=normalizeViva(text);
+        if(/^(change answer|no|change|repeat question)$/.test(s)){setSelectedOption(null);setVoicePrompt({count:0,text:''});return;}
+        if(!collectConfidence&&/^(confirm|yes|submit)$/.test(s)){handleCheckAnswer();return;}
+        const conf:ConfidenceLevel|null=/^(knew it|know|i knew it|sure)$/.test(s)?'know':/^(unsure|not sure|i m unsure|i am unsure)$/.test(s)?'unsure':/^(guess|guessed|i guessed)$/.test(s)?'guess':null;
+        if(conf){handleCheckAnswer(conf);return;}
+        requestVoiceRetry('Please confirm your answer by saying '+(collectConfidence?'knew it, unsure, or guessed.':'confirm.'));
+      }
+    }:{
+      key:'question-'+question.id+'-'+voicePrompt.count,
+      text:(voicePrompt.text?voicePrompt.text+' ':'')+(requiresVisual?'This question includes visual information. Please look at the screen and tap an answer.':displayQuestionContent+'. '+askLine+'. '+voiceOptionRead+'. Say your answer or the option letter.'),
+      onHeard:text=>{
+        const s=normalizeViva(text);
+        if(requiresVisual){requestVoiceRetry('Please use the screen for this question.');return;}
+        if(/^(repeat|repeat question|options|read options)$/.test(s)){requestVoiceRetry('');return;}
+        // Match the actual displayed option ID before falling back to exact option text.
+        const explicit=s.match(/^(?:option |answer )?([a-f])$/);
+        const exactId=explicit?options.findIndex(o=>String(o.id).toLowerCase()===explicit[1]):-1;
+        const index=exactId>=0?exactId:matchSpokenOption(text,voiceOptions,true);
+        if(index>=0&&options[index]){setVoicePrompt({count:0,text:''});handleOptionSelect(options[index].id);return;}
+        requestVoiceRetry('I could not identify your answer. Please say the option letter or the exact option.');
+      }
+    }:{
+      key:'tutor-'+tutorTurns.length+'-'+(advancePending?'next':'reply')+'-'+voicePrompt.count,
+      text:(voicePrompt.text?voicePrompt.text+' ':'')+([...tutorTurns].reverse().find(t=>t.role==='tutor'&&t.text)?.text||explanation||'You can ask about the answer.')+(advancePending?' Say next when you are ready.':' Respond aloud, say explain, or say next.'),
+      onHeard:text=>{
+        const s=normalizeViva(text);
+        if(/^(repeat|repeat that|repeat explanation)$/.test(s)){requestVoiceRetry('');return;}
+        setVoicePrompt({count:0,text:''});
+        if(/^(explain|explain it|just explain it)$/.test(s)){cancelAdvance();void runTutor(undefined,true);return;}
+        void handleStudentReply(text);
+      }
+    };
+  const liveVoice=useSbaLiveVoice(liveEnabled,voiceTurn);
+  useEffect(()=>{if(liveEnabled)clearAdvanceTimer();},[liveEnabled,advancePending]);
+  const toggleLive=()=>{setVoicePrompt({count:0,text:''});onLiveChange?.(!liveEnabled);};
   return (
     <div ref={rootRef} className="fixed inset-0 flex flex-col overflow-hidden" style={{ backgroundColor: C.parchment, color: C.ink, fontFamily: learningFont }}>
       <header className="shrink-0 border-b backdrop-blur-md" style={{ borderColor: 'rgba(232,220,196,.7)', backgroundColor: 'rgba(244,236,223,.92)' }}>
@@ -685,7 +742,8 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
           <div className="text-[24px] tracking-[-0.04em]" style={{ color: C.espresso, fontFamily: brandFont }}>
             studyedit<span style={{ color: C.blush }}>.</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {onLiveChange&&<button type="button" onClick={toggleLive} aria-pressed={liveEnabled} disabled={!hasSbaVoice()} title={!hasSbaVoice()?'Voice unavailable in this browser':'Voice input and tutor audio'} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold disabled:opacity-45" style={{backgroundColor:liveEnabled?'#304E35':'#EEF0E2',color:liveEnabled?'#fff':'#304E35',borderColor:'#A9B99E'}}><AudioLines size={16}/> Live<span className="hidden sm:inline"> Tutor</span></button>}
             <span className="text-[12px] font-semibold" style={{ color: C.muted }}>
               {currentIndex + 1}{totalQuestions ? ` / ${totalQuestions}` : ''}
             </span>
@@ -703,6 +761,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
         </div>
       </header>
 
+      {liveEnabled&&<div className="shrink-0 flex items-center gap-2 px-4 py-2.5 bg-[#E3EBDD] text-[#304E35] text-xs" role="status"><span className="flex-1">{liveVoice.status||'Voice ready'} · keep page open</span><button type="button" className="min-h-9 px-2 font-semibold underline" onClick={liveVoice.paused?liveVoice.resume:liveVoice.pause}>{liveVoice.paused?'Resume':'Pause'}</button><button type="button" className="min-h-9 px-2 font-semibold underline" onClick={liveVoice.repeat}>Repeat</button></div>}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className="studyedit-question-body mx-auto w-full max-w-[700px] px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
           <h1 className="sr-only">UKMLA practice: {conceptTitle}</h1>
@@ -921,7 +980,7 @@ export const UkmlaSBAQuestion: React.FC<UkmlaSBAQuestionProps> = ({
                       className="min-h-[44px] max-h-[180px] min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] font-medium leading-6 outline-none placeholder:text-[#766655] disabled:cursor-wait"
                       style={{ color: C.espresso, overflowY: 'hidden' }}
                     />
-                    {composerInput && rootRef.current && !tutorBusy && <TutorVoiceControls input={composerInput} tutorRoot={rootRef.current} listenTarget={listenTarget} />}
+                    {!liveEnabled && composerInput && rootRef.current && !tutorBusy && <TutorVoiceControls input={composerInput} tutorRoot={rootRef.current} listenTarget={listenTarget} />}
                     <button
                       type="submit"
                       disabled={!aiQuestion.trim() || tutorBusy}
