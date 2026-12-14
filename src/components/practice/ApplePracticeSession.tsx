@@ -55,6 +55,7 @@ export function ApplePracticeSession({
   const [showReview, setShowReview] = useState(Boolean(initialDraft?.showReview));
   const [activeQuestions, setActiveQuestions] = useState<QuestionData[]>(initialDraft?.questions || questions);
   const [sessionKey, setSessionKey] = useState(0);
+  const [liveEnabled,setLiveEnabled]=useState(false);
   const [reviewingQuestionIndex, setReviewingQuestionIndex] = useState<number | null>(initialDraft?.reviewingQuestionIndex ?? null);
   const sessionStartedAtRef = useRef(initialDraft?.startedAt || Date.now());
   const completionRecordedRef = useRef(Boolean(initialDraft?.showReview));
@@ -141,6 +142,7 @@ export function ApplePracticeSession({
       window.scrollTo(0, 0);
     } else {
       setShowReview(true);
+      setLiveEnabled(false);
     }
   }, [currentIndex]);
 
@@ -244,6 +246,7 @@ export function ApplePracticeSession({
     setCurrentIndex(0);
     setShowReview(false);
     setSessionKey(k => k + 1);
+    setLiveEnabled(false);
     sessionStartedAtRef.current = Date.now();
     completionRecordedRef.current = false;
     window.scrollTo(0, 0);
@@ -403,6 +406,8 @@ export function ApplePracticeSession({
           onRestartWithFilters={onRestartWithFilters}
           onTutorTurnsChange={recordTutorTurns}
           onPassedChecksChange={recordPassedChecks}
+          liveEnabled={liveEnabled}
+          onLiveChange={setLiveEnabled}
           restoredAnswer={sessionKey === 0 ? initialDraft?.answers.find(answer => answer.questionIndex === currentIndex) : undefined}
         />
       </div>
