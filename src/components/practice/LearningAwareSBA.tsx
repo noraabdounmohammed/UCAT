@@ -31,6 +31,8 @@ interface LearningAwareSBAProps {
   onTutorTurnsChange?: (turns: TutorTurn[]) => void;
   onPassedChecksChange?: (passedChecks: number) => void;
   footerControl?: React.ReactNode;
+  liveEnabled?: boolean;
+  onLiveChange?: (enabled:boolean)=>void;
 }
 
 type EvidenceClass =

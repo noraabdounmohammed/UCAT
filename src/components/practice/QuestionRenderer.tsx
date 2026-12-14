@@ -27,6 +27,8 @@ interface QuestionRendererProps {
   onTutorTurnsChange?: (turns: TutorTurn[]) => void;
   onPassedChecksChange?: (passedChecks: number) => void;
   restoredAnswer?: SessionAnswer;
+  liveEnabled?: boolean;
+  onLiveChange?: (enabled:boolean)=>void;
 }
 
 export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
@@ -49,6 +51,8 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   onTutorTurnsChange,
   onPassedChecksChange,
   restoredAnswer,
+  liveEnabled,
+  onLiveChange,
 }) => {
   if (format === 'mindmap' && process.env.NODE_ENV === 'development') {
     console.log('🗺️ Rendering mind map question:', {
@@ -114,6 +118,8 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
         preConfidence={restoredAnswer?.confidence}
         prePassedChecks={restoredAnswer?.passedChecks}
         nextButtonText={restoredAnswer ? (currentIndex === (totalCards || 0) - 1 ? 'Finish session' : 'Next case') : undefined}
+        liveEnabled={liveEnabled}
+        onLiveChange={onLiveChange}
         footerControl={<ReportQuestionButton question={question} />}
       />
     </div>
