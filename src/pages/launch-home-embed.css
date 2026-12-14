@@ -291,3 +291,49 @@
 @media(min-width:640px){.se-illustrated-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.se-atlas-approved .se-visual-hero{min-height:0;padding:16px 19px 9px}.se-atlas-approved .se-sculpture-space{position:relative;inset:auto;height:220px;margin:0 -19px -12px;background:radial-gradient(ellipse at center,#75886a,#415741 40%,#283e30 78%)}.se-atlas-approved .se-sculpture-space:after{background:linear-gradient(0deg,#283e30,transparent 30%)}.se-atlas-approved .se-visual-copy{max-width:100%;padding-top:0}.se-atlas-approved .se-visual-copy h1{font-size:clamp(40px,10vw,51px);max-width:none}.se-atlas-approved .se-home-actions{margin-inline:16px}.se-atlas-approved .se-home-start,.se-atlas-approved .se-home-custom{padding:10px 11px;font-size:13px}.se-atlas-approved .se-home-start small{font-size:10px}.se-atlas-hero-stats{margin-inline:19px;font-size:11px}.se-atlas-hero-stats strong{font-size:18px}.se-illustrated-tile{padding:8px 11px 15px}.se-tile-art{height:106px}.se-illustrated-tile strong{font-size:20px}.se-atlas-checklist,.se-atlas-session{padding:17px}}
 @media(prefers-reduced-motion:reduce){.se-illustrated-tile{transition:none}.se-illustrated-tile:hover{transform:none}}
+
+/* Mobile refinement: proportion, legibility and quieter information hierarchy. */
+.se-atlas-approved .se-atlas-opening{border-radius:28px;padding-bottom:16px}
+.se-atlas-approved .se-visual-hero{padding-bottom:4px}
+.se-atlas-approved .se-visual-top{letter-spacing:.12em}
+.se-atlas-approved .se-visual-top button{width:38px;height:38px}
+.se-atlas-approved .se-art-index{font-size:8px;letter-spacing:.09em}
+.se-atlas-approved .se-anatomy-credit{font-size:11px;margin-top:7px;opacity:1}
+.se-atlas-approved .se-home-actions{grid-template-columns:1.15fr 1fr;margin-top:10px}
+.se-atlas-approved .se-home-custom{border:0;background:transparent;justify-content:center;gap:6px;font-weight:550}
+.se-atlas-approved .se-home-start small{font-size:11px}
+.se-atlas-hero-stats{margin-top:14px;padding-top:12px}
+.se-atlas-approved .se-atlas-catalog{margin-top:24px}
+.se-atlas-progress[data-new=true] .se-atlas-track{display:none}
+.se-atlas-progress[data-new=true]>strong{font-size:29px}
+.se-atlas-progress[data-new=true]{padding:13px 16px}
+.se-illustrated-grid{gap:10px;margin-top:12px}
+.se-illustrated-tile{border-radius:23px;padding:10px 13px 16px;justify-content:flex-start;min-height:0}
+.se-illustrated-tile:nth-child(4n+1){background:radial-gradient(ellipse at 50% 20%,#f7eee4,#f0e0d5)}
+.se-illustrated-tile:nth-child(4n+2){background:radial-gradient(ellipse at 50% 20%,#f1f3e9,#e2e9dd)}
+.se-illustrated-tile:nth-child(4n+3){background:radial-gradient(ellipse at 50% 20%,#f3eee7,#e8e2dc)}
+.se-illustrated-tile:nth-child(4n+4){background:radial-gradient(ellipse at 50% 20%,#f7eee6,#efe0d9)}
+.se-tile-art{height:106px;filter:drop-shadow(0 3px 5px #54453616)}
+.se-illustrated-tile strong{font-size:clamp(16px,4.25vw,22px);line-height:1.2;letter-spacing:-.035em;overflow-wrap:normal;word-break:normal;hyphens:none}
+.se-illustrated-tile .se-long-label{font-family:inherit;font-size:clamp(13px,3.45vw,17px);font-weight:600;letter-spacing:-.04em;overflow-wrap:anywhere}
+.se-illustrated-tile small{font-size:12px;margin:6px 0 0;padding-right:15px;line-height:1.4}
+.se-tile-arrow{position:absolute;bottom:13px;right:12px;color:#526c4b}
+.se-tile-progress{height:4px;margin-top:9px;margin-right:18px;width:calc(100% - 18px)}
+@media(max-width:600px){
+.se-atlas-approved .se-visual-hero{padding:13px 16px 4px}
+.se-atlas-approved .se-sculpture-space{height:164px;margin:-5px -16px -3px}
+.se-atlas-approved .se-sculpture-space canvas,.se-atlas-approved .se-sculpture-fallback{inset:0;height:100%}
+.se-atlas-approved .se-visual-copy h1{font-size:clamp(34px,9.3vw,44px);margin:6px 0 9px;line-height:1.03}
+.se-atlas-approved .se-visual-copy p{font-size:14px;line-height:1.45;margin:7px 0}
+.se-atlas-approved .se-home-actions{margin-inline:16px;grid-template-columns:1.2fr 1fr;gap:4px}
+.se-atlas-approved .se-home-start,.se-atlas-approved .se-home-custom{min-height:48px;font-size:13px;padding:10px 12px}
+.se-atlas-approved .se-home-start small{font-size:10px}
+.se-atlas-approved .se-home-custom{padding-inline:4px;white-space:nowrap}
+.se-atlas-hero-stats{margin-inline:16px}
+.se-illustrated-tile{padding:8px 10px 14px;border-radius:21px}
+.se-tile-art{height:88px}
+.se-illustrated-tile strong{font-size:clamp(16px,4.35vw,20px)}
+.se-illustrated-tile .se-long-label{font-size:clamp(12px,3.45vw,16px)}
+.se-illustrated-tile small{font-size:12px}
+.se-tile-arrow{right:10px;bottom:12px}
+}
