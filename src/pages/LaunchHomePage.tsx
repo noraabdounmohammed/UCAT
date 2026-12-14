@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, SlidersHorizontal, Search, ChevronDown } from 'lucide-react';
 import { ConceptStoreProvider, useConceptStore } from '@/contexts/ConceptStoreContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { AtlasArtwork } from '@/components/practice/AtlasArtwork';
+import { ClinicalSculpture } from '@/components/practice/ClinicalSculpture';
 import { ApplePracticeSession } from '@/components/practice/ApplePracticeSession';
 import { PracticeFilterModalParchment, type FilterState } from '@/components/practice/PracticeFilterModalParchment';
 import { SessionOrientation } from '@/components/practice/SessionOrientation';
@@ -18,7 +20,7 @@ import {
 import { ProgressSyncService } from '@/services/progressSync';
 import { isEssentialConcept } from '@/utils/essentialCurriculum';
 import { getUserCurriculumId, migrateLegacyCurriculumState } from '@/utils/curriculumScope';
-import type { ConceptNode } from '@/types/conceptTypes';
+import type { ConceptNode, FilterCategory } from '@/types/conceptTypes';
 import { LEARNING_UPDATED_EVENT, readRecentSession, saveSessionLearning, type RecentSession } from '@/lib/sessionLearning';
 import { SessionLearningList } from '@/components/practice/SessionLearningList';
 import { GUEST_DEMO_CASES, isGuestDemoQuestion } from '@/lib/guestDemoCases';
@@ -29,19 +31,6 @@ const selectedFilterValues = (values: string[] | undefined) => (values || []).fi
 const scopeStorageKey = (curriculumId: string) => `${curriculumId}_active_practice_scope_v1`;
 const filterLabel = (value: string) => value.replace(/[-_]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 
-function recommendationReason(reasonCounts: Array<{ label: string; count: number }>, hasEvidence: boolean) {
-  if (!hasEvidence) return 'Choose an answer. Explain your reasoning.';
-  const labels: Record<string, (count: number) => string> = {
-    'Needs another look': count => `${count} ${count === 1 ? 'area' : 'areas'} to revisit`,
-    'Due to revisit': count => `${count} due for review`,
-    'Not tested yet': count => `${count} unseen`,
-    Reinforcement: count => `${count} to reinforce`,
-  };
-  const parts = reasonCounts
-    .map(({ label, count }) => labels[label]?.(count))
-    .filter((value): value is string => Boolean(value));
-  return parts.length ? parts.slice(0, 3).join(' · ') : 'Chosen from your current learning picture.';
-}
 
 function readActivePracticeScope(curriculumId: string): FilterState | null {
   try {
@@ -144,6 +133,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     updateMastery,
     practiceError,
     filterOptions,
+    filterCategories,
     setPracticeSelection,
   } = useConceptStore();
 
@@ -152,7 +142,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const [guestDemoActive, setGuestDemoActive] = useState(!user && !initialDraftRef.current);
   const [restoredDraft, setRestoredDraft] = useState<LaunchSessionDraft | null>(initialDraftRef.current);
   const [activeFilters, setActiveFilters] = useState<FilterState | null>(() => initialDraftRef.current ? readActivePracticeScope(curriculumId) : null);
-  const [showHome, setShowHome] = useState(() => new URLSearchParams(window.location.search).get('home') === '1');
+  const [showHome, setShowHome] = useState(() => new URLSearchParams(window.location.search).get('home') === '1' || !initialDraftRef.current || Boolean(initialDraftRef.current.showReview));
   const [recentSession, setRecentSession] = useState<RecentSession | null>(() => readRecentSession(learnerScope));
   const [showSessionOrientation, setShowSessionOrientation] = useState(
     () => !initialDraftRef.current?.showReview && initialDraftRef.current?.reviewingQuestionIndex == null,
@@ -161,7 +151,8 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const syncingDraftRef = useRef(false);
   const previousConceptStateRef = useRef<Map<string, string>>(new Map());
   const [showFilters, setShowFilters] = useState(false);
-  const openFilters = useCallback(() => setShowFilters(true), []);
+  const [filterSeed, setFilterSeed] = useState<FilterState | null>(null);
+  const openFilters = useCallback(() => { setFilterSeed(null); setShowFilters(true); }, []);
   const closeFilters = useCallback(() => setShowFilters(false), []);
   const [exitRequestId, setExitRequestId] = useState(0);
   const [sessionInstance, setSessionInstance] = useState(0);
@@ -170,6 +161,55 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     currentIndex: initialDraftRef.current?.currentIndex || 0,
     answers: initialDraftRef.current?.answers || [],
   });
+
+
+  const [catalogAxis, setCatalogAxis] = useState<'areas' | 'conditions' | 'presentations' | 'facets'>('areas');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogExpanded, setCatalogExpanded] = useState(false);
+  const [atlasGroup,setAtlasGroup]=useState<string|null>(null);
+  const [atlasSelection,setAtlasSelection]=useState<string[]>([]);
+  const [atlasLimit,setAtlasLimit]=useState(12);
+  const [atlasFormat,setAtlasFormat]=useState<'test'|'teach'|'review'>('test');
+  const atlasConcepts=useMemo(()=>atlasGroup?(concepts||[]).filter(c=>c.custom_filters?.includes(atlasGroup)):[],[concepts,atlasGroup]);
+  const chosenConcepts=useMemo(()=>{const ids=new Set(atlasSelection);return (concepts||[]).filter(c=>ids.has(c.concept_id));},[concepts,atlasSelection]);
+  const selectedPool=atlasSelection.length?chosenConcepts:atlasConcepts;
+  const catalog = useMemo(() => {
+    let categories: FilterCategory[] = filterCategories || [];
+    let assignments: Record<string, string> = {};
+    try {
+      if (!categories.length) categories = JSON.parse(localStorage.getItem(curriculumId + '_filter_categories') || localStorage.getItem('filter_categories') || '[]');
+      assignments = JSON.parse(localStorage.getItem(curriculumId + '_filter_assignments') || localStorage.getItem('filter_assignments') || '{}');
+    } catch { /* catalogue stays available through the session builder */ }
+    const find = (...terms: string[]) => categories.find(c => terms.some(t => (c.name + ' ' + c.id).toLowerCase().includes(t)))?.id;
+    const ids = { areas: find('specialty', 'system'), conditions: find('condition'), presentations: find('presentation'), facets: find('skill', 'facet', 'other', 'topic') };
+    const map = new Map<string, {id: string; count: number; covered: number; strong: number; weak: number}>();
+    let covered = 0, strong = 0, weak = 0, essential = 0;
+    for (const c of concepts || []) {
+      const md = c.mastery_data;
+      const seen = Boolean(Number(md?.attempts || 0) || Number(md?.mastery_level || 0));
+      if (seen) covered++;
+      if (Number(md?.mastery_level || 0) === 2) strong++;
+      if (Number(md?.mastery_level || 0) === 1) weak++;
+      if (isEssentialConcept(c)) essential++;
+      for (const tag of new Set(c.custom_filters || [])) {
+        const value = map.get(tag) || {id: tag, count: 0, covered: 0, strong: 0, weak: 0};
+        value.count++;
+        if (seen) value.covered++;
+        if (Number(md?.mastery_level || 0) === 2) value.strong++;
+        if (Number(md?.mastery_level || 0) === 1) value.weak++;
+        map.set(tag, value);
+      }
+    }
+    const all = Array.from(map.values());
+    const groups = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, id ? all.filter(x => assignments[x.id] === id).sort((a,b) => b.count-a.count || a.id.localeCompare(b.id)) : []])) as Record<'areas'|'conditions'|'presentations'|'facets', Array<{id:string;count:number;covered:number;strong:number;weak:number}>>;
+    return {total: (concepts || []).length, covered, strong, weak, essential, groups};
+  }, [concepts, curriculumId, filterCategories]);
+  const catalogMatches = useMemo(() => catalog.groups[catalogAxis].filter(x => filterLabel(x.id).toLowerCase().includes(catalogSearch.trim().toLowerCase())), [catalog, catalogAxis, catalogSearch]);
+  const browseScope = (axis?: 'areas'|'conditions'|'presentations'|'facets', id?: string, status?: string, essentials = false) => {
+    const seed: FilterState = { size: 5, statuses: [status || 'any'], areas: [], conditions: ['any'], presentations: ['any'], facets: ['any'], essentialsOnly: essentials };
+    if (axis && id) seed[axis] = [id];
+    setFilterSeed(seed); setShowFilters(true);
+  };
 
   const sessionCount = user ? 5 : 3;
   const hasEvidence = useMemo(
@@ -192,11 +232,6 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     () => buildSpoilerSafeSessionPlan(concepts || [], sessionCount),
     [concepts, sessionCount],
   );
-  const recommendedReason = useMemo(
-    () => recommendationReason(recommendedPlan.reasonCounts, hasEvidence),
-    [hasEvidence, recommendedPlan.reasonCounts],
-  );
-  const recommendedMinutes = recommendedPlan.minutes || Math.max(3, sessionCount * 2);
   const recommendedReady = !user || recommendedPlan.count > 0;
 
   const startGuestDemo = useCallback(() => {
@@ -322,6 +357,19 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     launchSelection(plan.selected, Math.max(1, plan.count), true);
   }, [concepts, curriculumId, launchSelection, sessionCount]);
 
+  const beginAtlas = () => {
+    if (!user) { navigate('/signin?next=/?home=1'); return; }
+    if (atlasFormat !== 'test') return;
+    const pool = atlasSelection.length ? chosenConcepts : atlasGroup ? atlasConcepts : concepts;
+    const plan = buildSpoilerSafeSessionPlan(pool || [], 5);
+    if (!plan.count) return;
+    const filters: FilterState | null = atlasGroup && !atlasSelection.length ? {size:5,statuses:['any'],areas:[],conditions:['any'],presentations:['any'],facets:['any'],essentialsOnly:false,[catalogAxis]:[atlasGroup]} : null;
+    setActiveFilters(filters);
+    rememberActivePracticeScope(curriculumId, filters);
+    rememberPlannedSession(plan);
+    launchSelection(plan.selected, plan.count, true);
+  };
+
   const displayQuestions = useMemo<QuestionData[]>(
     () => restoredDraft?.questions || (!user && guestDemoActive ? GUEST_DEMO_CASES : (practiceQuestions as QuestionData[]) || []),
     [guestDemoActive, practiceQuestions, restoredDraft?.questions, user],
@@ -369,7 +417,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const scopeLabel = useMemo(() => summarizePracticeScope(activeFilters), [activeFilters]);
 
   return (
-    <main className="min-h-screen" style={{ backgroundColor: P.cream, color: P.ink }}>
+    <main className="min-h-screen" style={{ backgroundColor: showHome ? '#F8F5ED' : P.cream, color: showHome ? '#26382C' : P.ink }}>
       <div className="mx-auto w-full max-w-[760px] px-5 pb-10 pt-5 sm:px-8 sm:pt-8">
         <section>
           {!hasQuestion && (
@@ -383,61 +431,56 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
 
           <div className="mt-0">
             {showHome && (
-              <div className="pt-10 sm:pt-16">
-                <section aria-labelledby="studyedit-home-heading">
-                  <div className="text-[13px] font-bold uppercase tracking-[0.16em]" style={{ color: P.muted }}>UKMLA AKT</div>
-                  <h1 id="studyedit-home-heading" className="mt-3 max-w-[650px] text-[36px] font-light leading-[1.05] tracking-[-0.04em] sm:text-[46px]" style={{ color: P.espresso, fontFamily: "'Fraunces', serif" }}>
-                    {hasEvidence ? 'Your next session' : 'Learn to think clinically.'}
-                  </h1>
-                  <p className="mt-4 max-w-[620px] text-[16px] leading-7" style={{ color: P.muted }}>
-                    {hasEvidence
-                      ? <>Work through clinical cases.<br />Learn from your mistakes.</>
-                      : <>Connect the clues. Explain your thinking.<br />Your AI tutor helps you understand why.</>}
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => resumable ? resumeSession() : startRecommended()}
-                    disabled={!resumable && !recommendedReady}
-                    aria-busy={!resumable && !recommendedReady}
-                    className="mt-7 w-full rounded-[24px] px-5 py-5 text-left transition-transform active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:px-6 sm:py-6"
-                    style={{ backgroundColor: P.espresso, color: P.cream, boxShadow: '0 12px 30px rgba(31,20,12,.12)' }}
-                  >
-                    <span className="flex items-center justify-between gap-4 text-[14px] font-semibold">
-                      <span style={{ color: '#D9CCB6' }}>{resumable ? 'Pick up where you left off' : !user ? 'Try your tutor' : 'Recommended for you'}</span>
-                      <span className="shrink-0" style={{ color: '#F4ECDF' }}>
-                        {resumable ? `${restoredDraft?.questions.length} cases` : !user ? '3 cases · about 6 min' : recommendedReady ? `${recommendedPlan.count} ${recommendedPlan.count === 1 ? 'case' : 'cases'} · about ${recommendedMinutes} min` : 'Preparing…'}
-                      </span>
-                    </span>
-                    <span className="mt-5 flex items-end gap-4">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[21px] font-bold leading-tight">
-                          {resumable ? 'Resume session' : !user ? (hasEvidence ? 'Replay demo' : 'Try 3 cases') : 'Start session'}
-                        </span>
-                        <span className="mt-2 block text-[15px] leading-6" style={{ color: '#D9CCB6' }}>{resumable ? `${restoredDraft?.answers.length} of ${restoredDraft?.questions.length} answered` : recommendedReason}</span>
-                      </span>
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ backgroundColor: P.cream, color: P.espresso }}>
-                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={openFilters}
-                    className="mt-3 flex min-h-[82px] w-full items-center gap-4 rounded-[22px] border px-5 text-left transition-colors hover:bg-[#FAF5EC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#8FA379]"
-                    style={{ borderColor: P.line, backgroundColor: '#FFFDF8' }}
-                  >
-                    <SlidersHorizontal className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[17px] font-bold" style={{ color: P.espresso }}>Tailor your session</span>
-                      <span className="mt-1 block text-[15px] leading-5" style={{ color: P.muted }}>By topic or skill</span>
-                    </span>
-                    <ArrowRight className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
-                  </button>
+              <div className="se-atlas-home se-atlas-approved pt-5 sm:pt-8">
+                <section className="se-atlas-opening" aria-label="Study Edit learning space">
+                  <ClinicalSculpture total={catalog.total} headline="All of medicine. Mapped to you." onExplore={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})} />
+                  <div className="se-home-actions">
+                    <button type="button" onClick={()=>resumable?resumeSession():startRecommended()} disabled={!resumable&&!recommendedReady} className="se-home-start"><span>{resumable?'Resume session':'Start learning'}<small>{resumable?'Continue your session':user?'Personalised practice':'3 free clinical cases'}</small></span><ArrowRight size={18} aria-hidden="true"/></button>
+                    <button type="button" onClick={()=>document.getElementById('curriculum-explore-heading')?.scrollIntoView({behavior:'auto'})} className="se-home-custom">Explore your map <ChevronDown size={17} aria-hidden="true"/></button>
+                  </div>
+                  <div className="se-atlas-hero-stats"><span><strong>{catalog.total.toLocaleString('en-GB')}</strong> mapped concepts</span><span><strong>{catalog.groups.areas.length}</strong> specialties</span></div>
                 </section>
+                <section className="se-atlas-catalog" aria-labelledby="curriculum-explore-heading">
+                  <div className="se-atlas-kicker">Your personal atlas</div>
+                  <h2 id="curriculum-explore-heading">Discover your knowledge.</h2>
+                  <p className="se-atlas-intro">Explore the same curriculum through different clinical perspectives. Every concept has a place.</p>
+                  <div className="se-atlas-progress" data-new={catalog.covered===0}><strong>{catalog.total?Math.round(100*catalog.covered/catalog.total):0}%</strong><div><p>{catalog.covered===0?'Your learning map is ready':`${catalog.covered.toLocaleString('en-GB')} of ${catalog.total.toLocaleString('en-GB')} concepts encountered`}</p><div className="se-atlas-track"><span style={{width:(catalog.total?100*catalog.covered/catalog.total:0)+'%'}}/></div><small>{catalog.covered===0?'Your progress will appear as you learn.':'Coverage, not an exam-readiness score.'}</small></div></div>
+                  <div className="se-atlas-axes" role="group" aria-label="Browse curriculum by">
+                    {([['areas','Systems'],['conditions','Conditions'],['presentations','Presentations']] as const).map(([axis,label])=><button key={axis} type="button" aria-pressed={catalogAxis===axis} onClick={()=>{setCatalogAxis(axis);setCatalogSearch('');setCatalogExpanded(false);setAtlasGroup(null);setAtlasLimit(12)}}>{label}</button>)}
+                  </div>
+                  <label className="se-atlas-search"><Search size={18} aria-hidden="true"/><input aria-label="Search curriculum" placeholder={catalogAxis==='areas'?'Find a system…':catalogAxis==='conditions'?'Find a condition…':'Find a presentation…'} value={catalogSearch} onChange={e=>{setCatalogSearch(e.target.value);setCatalogExpanded(false)}}/></label>
+                  {catalog.covered>0&&<div className="se-atlas-legend"><span><i style={{background:'#66855c'}}/>Stronger</span><span><i style={{background:'#b98069'}}/>Needs work</span><span><i style={{background:'#bfc9b4'}}/>Unseen</span></div>}
+                  <div className="se-illustrated-grid">
+                    {catalogMatches.slice(0,catalogExpanded?catalogMatches.length:6).map(item=><button key={item.id} type="button" aria-pressed={atlasGroup===item.id} onClick={()=>{setAtlasGroup(item.id);setAtlasLimit(12)}} className="se-illustrated-tile">
+                      <AtlasArtwork label={filterLabel(item.id)} axis={catalogAxis}/>
+                      <strong className={filterLabel(item.id).split(/\s+/).some(word=>word.length>14)?'se-long-label':undefined}>{filterLabel(item.id)}</strong><small>{item.count.toLocaleString('en-GB')} concepts {item.covered>0&&<span>· {Math.round(100*item.covered/item.count)}% seen</span>}</small>
+                      {item.covered>0&&<span className="se-tile-progress" aria-label={`${item.strong} stronger, ${item.weak} need work, ${item.count-item.covered} unseen`}><span style={{width:100*item.strong/item.count+'%',background:'#66855c'}}/><span style={{width:100*item.weak/item.count+'%',background:'#b98069'}}/><span style={{width:100*Math.max(0,item.covered-item.strong-item.weak)/item.count+'%',background:'#9ba791'}}/></span>}
+                      <ArrowRight className="se-tile-arrow" size={16} aria-hidden="true"/>
+                    </button>)}
+                  </div>
+                  {!catalogMatches.length&&<p className="se-atlas-intro">{catalogSearch?'No matches in this category.':catalog.total?'Browse available filters in the session builder.':'Loading your curriculum…'}</p>}
+                  {catalogMatches.length>6&&<button type="button" className="se-atlas-more" onClick={()=>setCatalogExpanded(v=>!v)}>{catalogExpanded?'Show fewer':'Explore all '+catalogMatches.length}<ChevronDown size={16} aria-hidden="true"/></button>}
+                </section>
+                {atlasGroup&&<section className="se-atlas-checklist" aria-label="Concept checklist">
+                  <div className="se-atlas-kicker">Inside your map</div><h3>{filterLabel(atlasGroup)}</h3>
+                  <p className="se-atlas-intro">{atlasConcepts.length.toLocaleString('en-GB')} concepts. Select individual concepts or study this area.</p>
+                  <button type="button" className="se-atlas-small" onClick={()=>setAtlasSelection(old=>{const ids=atlasConcepts.slice(0,atlasLimit).map(x=>x.concept_id);return ids.every(id=>old.includes(id))?old.filter(id=>!ids.includes(id)):[...new Set([...old,...ids])]})}>{atlasConcepts.slice(0,atlasLimit).every(x=>atlasSelection.includes(x.concept_id))?'Deselect shown':'Select shown'}</button>
+                  {atlasConcepts.slice(0,atlasLimit).map(concept=><label className="se-atlas-concept" key={concept.concept_id}><input type="checkbox" checked={atlasSelection.includes(concept.concept_id)} onChange={e=>setAtlasSelection(old=>e.target.checked?[...new Set([...old,concept.concept_id])]:old.filter(id=>id!==concept.concept_id))}/><span><strong>{concept.title}</strong><small>{concept.mastery_data?.mastery_level===2?'Stronger':concept.mastery_data?.mastery_level===1?'Needs work':concept.mastery_data?.attempts?'Encountered':'Unseen'}</small></span></label>)}
+                  {atlasConcepts.length>atlasLimit&&<button type="button" className="se-atlas-more" onClick={()=>setAtlasLimit(n=>n+24)}>Show more concepts</button>}
+                </section>}
+                <section className="se-atlas-session">
+                  <div className="se-atlas-kicker">Your learning experience</div><h3>How would you like to learn?</h3>
+                  <p className="se-atlas-intro">{atlasSelection.length?atlasSelection.length+' selected concepts':atlasGroup?selectedPool.length+' concepts in '+filterLabel(atlasGroup):'Your next useful concepts'} · up to 5 per session</p>
+                  {atlasSelection.length>0&&<button type="button" className="se-atlas-small" onClick={()=>setAtlasSelection([])}>Clear selection</button>}
+                  <div className="se-atlas-formats">{([['test','Test me','Clinical cases','◎'],['teach','Teach me','Guided lessons','✳'],['review','Review','Active recall','↻']] as const).map(([id,label,desc,icon])=><button key={id} type="button" aria-pressed={atlasFormat===id} onClick={()=>setAtlasFormat(id)}><span aria-hidden="true">{icon}</span><strong>{label}</strong><small>{desc}</small></button>)}</div>
+                  {atlasFormat!=='test'&&<p className="se-atlas-intro" role="status">This dedicated format is in development. Clinical case testing is available now.</p>}
+                  <button type="button" className="se-atlas-begin" disabled={atlasFormat!=='test'||(!!user&&!(atlasGroup||atlasSelection.length?selectedPool.length:catalog.total))} onClick={beginAtlas}>{!user?'Sign in to study your selection':'Begin session'}<ArrowRight size={19} aria-hidden="true"/></button>
+                  <button type="button" onClick={openFilters} className="se-atlas-small"><SlidersHorizontal size={15} aria-hidden="true"/> Advanced filters</button>
+                </section>
+                <div className="se-home-essentials"><button type="button" onClick={()=>browseScope(undefined,undefined,undefined,true)}><span>Essentials first</span><small>{catalog.essential?catalog.essential.toLocaleString('en-GB')+' prioritised concepts':'Prioritised core concepts'}</small><ArrowRight size={18} aria-hidden="true"/></button></div>
+                {!user&&<button type="button" onClick={()=>navigate('/signin?mode=signup&reason=save&next=/?home=1')} className="mt-4 w-full border-y py-3 text-left text-sm font-semibold" style={{borderColor:P.line}}>Create an account to save your progress →</button>}
 
-                <section className="mt-7 border-t pt-6" style={{ borderColor: P.line }} aria-labelledby="curriculum-assurance-heading">
+                <section className="mt-9 border-t pt-6" style={{ borderColor: P.line }} aria-labelledby="curriculum-assurance-heading">
                   <div className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: P.muted }}>Curriculum & reliability</div>
                   <h2 id="curriculum-assurance-heading" className="mt-2 text-[20px] font-semibold" style={{ color: P.espresso }}>Know what your practice is based on</h2>
                   <p className="mt-2 max-w-[620px] text-[14px] leading-6" style={{ color: P.muted }}>StudyEdit organises practice around UKMLA concepts, but complete alignment with every GMC content-map entry and independent clinical review of every generated question have not yet been established. Check each case's sources and review status in its More options menu.</p>
@@ -529,7 +572,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
         isOpen={showFilters}
         onClose={closeFilters}
         onApplyFilters={startFilteredSession}
-        initialFilters={activeFilters}
+        initialFilters={filterSeed || activeFilters}
       />
     </main>
   );
