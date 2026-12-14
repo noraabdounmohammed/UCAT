@@ -337,7 +337,3 @@
 .se-illustrated-tile small{font-size:12px}
 .se-tile-arrow{right:10px;bottom:12px}
 }
-
-/* Fourth format, in the existing rounded session builder. */
-.se-atlas-formats.se-atlas-formats-viva{grid-template-columns:repeat(2,minmax(0,1fr))}
-.se-atlas-formats-viva button{min-height:102px;padding:12px 14px}
