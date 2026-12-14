@@ -46,7 +46,7 @@ function camera(eye:V,at:V){
   const z=unit(sub(eye,at)),x=unit(cross([0,1,0],z)),y=cross(z,x);
   return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
 }
-function projection(a:number){const f=1/Math.tan(Math.PI/7),n=.1,z=100;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0]);}
+function projection(a:number){const f=1/Math.tan(Math.PI/8),n=.1,z=100;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0]);}
 function mountSculpture(canvas: HTMLCanvasElement, model:ArrayBuffer, shouldMove:()=>boolean, onFailure:()=>void) {
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});
   if(!gl){onFailure();return ()=>{};}
@@ -86,7 +86,7 @@ function mountSculpture(canvas: HTMLCanvasElement, model:ArrayBuffer, shouldMove
           if(shouldMove())clock+=dt;
           if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
           g.viewport(0,0,w,h);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
-          const yaw=.28+clock*.16,aspect=w/h,r=Math.max(6.5,5.5/aspect),eye:V=[r*Math.sin(yaw),.6,r*Math.cos(yaw)];
+          const yaw=.28+clock*.16,aspect=w/h,r=Math.max(4.7,5.0/aspect),eye:V=[r*Math.sin(yaw),.6,r*Math.cos(yaw)];
           g.uniformMatrix4fv(P,false,projection(aspect));g.uniformMatrix4fv(Vloc,false,camera(eye,[0,.18,0]));g.uniform3fv(E,eye);
           meshes.forEach(m=>{g.bindBuffer(g.ARRAY_BUFFER,m.b);g.vertexAttribPointer(ap,3,g.FLOAT,false,24,0);g.vertexAttribPointer(an,3,g.FLOAT,false,24,12);g.uniform3fv(C,m.color);g.uniform1f(M,m.metal);g.drawArrays(g.TRIANGLES,0,m.count);});
           dirty=false;
@@ -141,7 +141,7 @@ export function ClinicalSculpture({ total, headline, onExplore }: { total:number
       <p>Every concept connected. Every learning experience personalised.</p>
       <button type="button" onClick={onExplore} className="se-visual-explore"><span><strong>{total?total.toLocaleString('en-GB'):'Explore'}</strong><small>{total?'UKMLA concepts to explore':'the curriculum'}</small></span><ArrowDownRight size={21} aria-hidden="true"/></button>
     </div>
-    <details className="se-anatomy-credit"><summary>About this anatomical model</summary><a href="/anatomy/heart-attribution.txt" target="_blank" rel="noreferrer">BodyParts3D · CC BY 4.0 · model credits</a><span> Reference geometry · independent clinical review pending.</span></details>
+    <details className="se-anatomy-credit"><summary>Model credits</summary><a href="/anatomy/heart-attribution.txt" target="_blank" rel="noreferrer">BodyParts3D · CC BY 4.0 · model credits</a><span> Reference geometry · independent clinical review pending.</span></details>
   </section>;
 }
 
