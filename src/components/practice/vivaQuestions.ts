@@ -4,7 +4,7 @@ export type SpokenQuestion = { id:string; conceptId?:string; prompt:string; opti
 const plain=(v:unknown)=>typeof v==='string'?v.replace(/<[^>]*>/g,' ').replace(/[*#_`]/g,'').replace(/\s+/g,' ').trim():'';
 export const normalizeViva=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 export function toSpokenQuestion(q:QuestionData):SpokenQuestion|null {
-  if(!q||!Array.isArray(q.options)||q.options.length<2||q.options.length>6||q.table||q.chart||q.data_block||q.data_type||q.image_url||q.image||q.imageUrl) return null;
+  if(!q||!Array.isArray(q.options)||q.options.length<2||q.options.length>6||q.table||q.chart||q.data_block||(q.data_type&&!['none','text'].includes(q.data_type))||q.image_url||q.image||q.imageUrl) return null;
   if(q.format&&!['sba','ukmla_sba','mcq'].includes(q.format))return null;
   const options=q.options.map(x=>plain(typeof x==='string'?x:x.text));
   if(options.some(x=>!x)||new Set(options.map(normalizeViva)).size!==options.length)return null;
@@ -21,7 +21,8 @@ export function toSpokenQuestion(q:QuestionData):SpokenQuestion|null {
   const stem=plain(q.question_stem);
   const vignette=plain(q.clinical_vignette);
   const question=plain(q.question_text)||plain(q.question)||plain(q.individual_question)||plain(q.content);
-  const prompt=stem||[vignette,question].filter(Boolean).filter((x,i,a)=>i===0||!a[0].includes(x)).join(' ');
+  const parts=[vignette,stem||question].filter(Boolean);
+  const prompt=parts.length===2&&parts[1].includes(parts[0])?parts[1]:parts.filter((x,i,a)=>i===0||!a[0].includes(x)).join(' ');
   const explanation=plain(q.explanation)||plain(q.worked_solution);
   if(!prompt||!explanation||!Number.isInteger(correct)||correct<0||correct>=options.length||/\b(image|photograph|radiograph|diagram|tracing|chart|table|figure) (above|below|shown|provided)\b|\b(as shown|see image|following image)\b/i.test(prompt))return null;
   return {id:q.id,conceptId:q.concept_id,prompt,options,correct,explanation,title:plain(q.concept_title)||plain(q.title)||'Clinical concept'};
