@@ -24,7 +24,7 @@ interface Props {
 
 const T = {
   parchment: '#F4ECDF', cream: '#FAF5EC', espresso: '#1F140C', ink: '#2A1E16',
-  inkMuted: '#68584A', blush: '#F2C9C1', blushDeep: '#925149', blushSoft: '#FBEDE7',
+  inkMuted: '#8A7560', blush: '#F2C9C1', blushDeep: '#E5A89D', blushSoft: '#FBEDE7',
   sageDeep: '#8FA379', line: '#D9CCB6', lineSoft: '#E8DCC4',
 };
 
@@ -94,7 +94,6 @@ function Chip({ selected, onClick, children, disabled = false }: { selected: boo
     <button
       type="button"
       disabled={disabled}
-      aria-pressed={selected}
       onClick={onClick}
       className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2.5 text-[13px] font-semibold transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
       style={{ backgroundColor: selected ? T.espresso : 'rgba(255,253,248,.72)', color: selected ? T.cream : T.ink, borderColor: selected ? T.espresso : T.line, boxShadow: selected ? 'inset 0 1px 0 rgba(255,255,255,.08)' : '0 1px 0 rgba(31,20,12,.02)' }}
@@ -174,6 +173,16 @@ const formatCompactTime = (minutes: number) => {
   return mins ? `${hours}h ${mins}m` : `${hours}h`;
 };
 
+const formatFirstPassRange = (minutes: number) => {
+  if (minutes <= 0) return '0 min';
+  if (minutes < 45) return `~${Math.max(10, Math.round(minutes / 10) * 10)} min`;
+  const hours = minutes / 60;
+  if (hours < 2) return '~1–2h';
+  if (hours < 3) return '~2–3h';
+  if (hours < 5) return `~${Math.max(2, Math.floor(hours))}–${Math.ceil(hours)}h`;
+  const centre = Math.max(5, Math.round(hours / 5) * 5);
+  return `~${Math.max(5, centre - 5)}–${centre + 5}h`;
+};
 
 const pickColdBreadthFirst = (
   pool: ConceptNode[], size: number, assignments: Record<string, string>,
@@ -211,7 +220,7 @@ const pickColdBreadthFirst = (
   return chosen;
 };
 
-export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose, onApplyFilters, initialFilters = null, defaultSize = 5 }) => {
+export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose, onApplyFilters, initialFilters = null, defaultSize = 10 }) => {
   const { concepts = [], curriculumId, setPracticeSelection, filterCategories = [], isLoading, loadConcepts } = useConceptStore();
   const [categories, setCategories] = useState<FilterCategory[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
@@ -228,9 +237,7 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
   const [conditionExpanded, setConditionExpanded] = useState(false);
   const [presentationExpanded, setPresentationExpanded] = useState(false);
   const [facetExpanded, setFacetExpanded] = useState(false);
-  const [areaOpen, setAreaOpen] = useState(true);
-  const [filterTab,setFilterTab]=useState('specialty');
-  useEffect(()=>{if(isOpen)setFilterTab('specialty');},[isOpen]);
+  const [areaOpen, setAreaOpen] = useState(false);
 
   const cid = curriculumId || 'default';
 
@@ -303,7 +310,6 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
   const visibleConditionIds = useMemo(() => essentialsOnly ? conditionIds.filter(isEssentialTag) : conditionIds, [conditionIds, essentialsOnly]);
   const visiblePresentationIds = useMemo(() => essentialsOnly ? presentationIds.filter(isEssentialTag) : presentationIds, [essentialsOnly, presentationIds]);
 
-  const essentialCount = useMemo(() => concepts.filter(isEssentialConcept).length, [concepts]);
   const scopePool = useMemo(() => essentialsOnly ? concepts.filter(isEssentialConcept) : concepts, [concepts, essentialsOnly]);
   const progressSpecialtyPool = useMemo(() => scopePool.filter(c => matchesAnyTag(c, sAreas)), [scopePool, sAreas]);
   const progressConditionPool = useMemo(() => progressSpecialtyPool.filter(c => matchesAnyTag(c, sConditions)), [progressSpecialtyPool, sConditions]);
@@ -334,23 +340,23 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
   const facets = useMemo(() => facetIds.map(id => ({ id, label: studentFacetLabel(id), count: presentationPool.filter(c => c.custom_filters?.includes(id)).length })).filter(option => option.count > 0 || sFacets.has(option.id)), [facetIds, presentationPool, sFacets]);
 
   useEffect(() => {
-    if (!concepts.length || !conditionIds.length || hasAny(sConditions)) return;
+    if (hasAny(sConditions)) return;
     const valid = new Set(conditions.filter(o => o.count > 0).map(o => o.id));
     const next = new Set([...sConditions].filter(id => valid.has(id)));
     if (next.size !== sConditions.size) setSConditions(next.size ? next : new Set(['any']));
-  }, [conditions, sConditions, concepts.length, conditionIds.length]);
+  }, [conditions, sConditions]);
   useEffect(() => {
-    if (!concepts.length || !presentationIds.length || hasAny(sPres)) return;
+    if (hasAny(sPres)) return;
     const valid = new Set(presentations.filter(o => o.count > 0).map(o => o.id));
     const next = new Set([...sPres].filter(id => valid.has(id)));
     if (next.size !== sPres.size) setSPres(next.size ? next : new Set(['any']));
-  }, [presentations, sPres, concepts.length, presentationIds.length]);
+  }, [presentations, sPres]);
   useEffect(() => {
-    if (!concepts.length || !facetIds.length || hasAny(sFacets)) return;
+    if (hasAny(sFacets)) return;
     const valid = new Set(facets.filter(o => o.count > 0).map(o => o.id));
     const next = new Set([...sFacets].filter(id => valid.has(id)));
     if (next.size !== sFacets.size) setSFacets(next.size ? next : new Set(['any']));
-  }, [facets, sFacets, concepts.length, facetIds.length]);
+  }, [facets, sFacets]);
 
   const statusChips = useMemo(() => [
     { id: 'any', label: 'anything', count: scopePool.length, color: T.ink },
@@ -394,9 +400,11 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
 
   const available = filteredPool.length;
   const selectedCount = Math.min(size, available);
-
+  const firstPassEstimate = formatFirstPassRange(scopeStats.unseen * 2);
   const sessionEstimate = formatCompactTime(selectedCount * 2);
-
+  const greenEnd = scopeStats.strongPct;
+  const blushEnd = Math.min(100, scopeStats.strongPct + scopeStats.needsWorkPct);
+  const untouched = scopeStats.covered === 0 && scopeStats.total > 0;
   const catalogLoading = concepts.length === 0 && (isLoading || !retryingCatalog);
 
   const handleStart = () => {
@@ -421,17 +429,19 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center md:items-center md:p-5" style={{ backgroundColor: 'rgba(31,20,12,0.24)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }} onClick={onClose}>
       <style>{`@keyframes studyedit-sheet-in { from { opacity: 0; transform: translateY(28px) scale(.992); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
-      <div role="dialog" aria-modal="true" aria-labelledby="practice-filter-title" className="se-filter-atlas flex h-[100dvh] w-full flex-col overflow-hidden rounded-none shadow-[0_-18px_60px_rgba(31,20,12,0.16)] md:h-[88vh] md:max-w-[680px] md:rounded-[24px] md:border" style={{ backgroundColor: T.cream, borderColor: 'rgba(217,204,182,.8)', fontFamily: "'Inter', sans-serif", animation: 'studyedit-sheet-in 260ms cubic-bezier(.2,.8,.2,1) both' }} onClick={e => e.stopPropagation()}>
-        <div className="se-filter-heading shrink-0 px-6 pb-4 pt-[calc(env(safe-area-inset-top)+10px)] md:pt-6">
+      <div role="dialog" aria-modal="true" aria-labelledby="practice-filter-title" className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none shadow-[0_-18px_60px_rgba(31,20,12,0.16)] md:h-auto md:max-h-[90vh] md:max-w-[470px] md:rounded-[30px] md:border" style={{ backgroundColor: T.cream, borderColor: 'rgba(217,204,182,.8)', fontFamily: "'Inter', sans-serif", animation: 'studyedit-sheet-in 260ms cubic-bezier(.2,.8,.2,1) both' }} onClick={e => e.stopPropagation()}>
+        <div className="shrink-0 px-6 pb-3 pt-[calc(env(safe-area-inset-top)+10px)] md:pt-6">
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0"><h1 id="practice-filter-title" className="text-[31px] leading-[1.03] tracking-[-0.035em]" style={{ fontFamily: "'Fraunces', serif", fontWeight: 400, color: T.ink }}>Choose what to study</h1><p className="mt-2 text-[13px] leading-5" style={{ color: T.inkMuted }}>Combine filters or leave them open for adaptive practice.</p></div>
+            <div className="min-w-0"><h1 id="practice-filter-title" className="text-[31px] leading-[1.03] tracking-[-0.035em]" style={{ fontFamily: "'Fraunces', serif", fontWeight: 300, color: T.ink }}>Practise <em style={{ color: T.blushDeep }}>your way</em></h1><p className="mt-2 text-[13px] leading-5" style={{ color: T.inkMuted }}>Build a focused session in seconds.</p></div>
             <button onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition active:scale-[0.96]" style={{ borderColor: T.line, color: T.inkMuted, backgroundColor: 'rgba(255,253,248,.55)' }} aria-label="Close practice builder"><X className="h-[18px] w-[18px]" /></button>
           </div>
         </div>
 
-        <nav className="se-filter-nav se-filter-v3-nav shrink-0" aria-label="Filter category">{[{id:'specialty',label:'Specialty'},{id:'condition',label:'Condition'},{id:'presentation',label:'Presentation'},{id:'skill',label:'Skill'},{id:'scope',label:'Priority'}].map(item=><button type="button" key={item.id} aria-pressed={filterTab===item.id} onClick={()=>{setFilterTab(item.id);document.querySelector(".se-filter-v3-scroll")?.scrollTo({top:0});}}>{item.label}</button>)}</nav>
-        <div data-tab={filterTab} className="se-filter-scroll se-filter-v3-scroll flex flex-1 flex-col overflow-y-auto px-6 pb-5">
-
+        <div className="flex-1 overflow-y-auto px-6 pb-5">
+          <section className="py-5">
+            <div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>A session of</div>
+            <div className="flex items-center justify-between gap-4"><div className="flex items-center rounded-full border p-1.5" style={{ backgroundColor: 'rgba(244,236,223,.72)', borderColor: T.line }}><button onClick={() => setSize(Math.max(5, size - 5))} disabled={size <= 5} className="flex h-9 w-9 items-center justify-center rounded-full text-lg transition hover:bg-white/40 disabled:opacity-25" aria-label="Five fewer concepts">−</button><span className="min-w-[108px] text-center text-[21px]" style={{ fontFamily: "'Fraunces', serif", color: T.ink }}>{size}<em className="ml-1.5 text-[12px]" style={{ color: T.inkMuted }}>concepts</em></span><button onClick={() => setSize(Math.min(50, size + 5))} disabled={size >= 50} className="flex h-9 w-9 items-center justify-center rounded-full text-lg transition hover:bg-white/40 disabled:opacity-25" aria-label="Five more concepts">+</button></div><span className="shrink-0 text-[13px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>≈ {formatCompactTime(size * 2)}</span></div>
+          </section>
 
           {concepts.length === 0 ? (
             <section className="border-t py-10 text-center" style={{ borderColor: T.lineSoft }} aria-live="polite">
@@ -442,34 +452,55 @@ export const PracticeFilterModalParchment: React.FC<Props> = ({ isOpen, onClose,
             </section>
           ) : (
             <>
-              {((filterTab==="specialty"&&!areas.length)||(filterTab==="condition"&&!conditions.length)||(filterTab==="presentation"&&!presentations.length)||(filterTab==="skill"&&!facets.length))&&<p className="py-6 text-sm" style={{color:T.inkMuted}}>No options in this category for the current selection. Remove a filter below or reset to broaden your scope.</p>}
-              <section id="se-filter-scope" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}>
-                <div className="se-filter-section-title mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>What needs your attention?</div>
+              <section className="border-t py-5" style={{ borderColor: T.lineSoft }}>
+                <div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>I want to work on</div>
                 <div className="flex flex-wrap gap-2">{statusChips.map(option => <Chip key={option.id} selected={sStatus.has(option.id)} disabled={option.id !== 'any' && option.count === 0} onClick={() => toggle(sStatus, option.id, setSStatus)}><span className="h-[7px] w-[7px] rounded-full" style={{ backgroundColor: option.color }} /><span className="capitalize">{option.label}</span><em className="text-[11.5px] font-normal" style={{ color: sStatus.has(option.id) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{option.count}</em></Chip>)}</div>
                 {sStatus.has('cold') && <div className="mt-2 text-[11px] leading-4" style={{ color: T.inkMuted }}>Unseen starts with concepts you have not encountered and spreads you across new conditions and presentations before extra depth.</div>}
               </section>
 
-              <section id="se-filter-essentials" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}>
-                <div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Prioritise the essentials</div>
-                <button type="button" aria-pressed={essentialsOnly} onClick={() => setEssentialsOnly(value => !value)} className="flex w-full items-center justify-between rounded-[16px] border px-4 py-4 text-left transition active:scale-[0.995]" style={{ borderColor: essentialsOnly ? T.espresso : T.line, backgroundColor: essentialsOnly ? T.espresso : 'rgba(255,253,248,.52)', color: essentialsOnly ? T.cream : T.ink }}><div className="min-w-0 pr-3"><div className="flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" style={{ color: essentialsOnly ? T.blush : T.blushDeep }}>✦</span><span>Essentials only</span></div><div className="mt-1 text-[11px] leading-4" style={{ color: essentialsOnly ? '#DCCFC0' : T.inkMuted }}>Bread-and-butter conditions and presentations first. Your adaptive ranking still works inside this scope.</div></div><span className="shrink-0 text-[12px] italic" style={{ fontFamily: "'Fraunces', serif", color: essentialsOnly ? T.blush : T.inkMuted }}>{essentialCount.toLocaleString('en-GB')}</span></button>
+              <section className="border-t py-5" style={{ borderColor: T.lineSoft }}>
+                <div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>prioritise</div>
+                <button type="button" aria-pressed={essentialsOnly} onClick={() => setEssentialsOnly(value => !value)} className="flex w-full items-center justify-between rounded-[16px] border px-4 py-4 text-left transition active:scale-[0.995]" style={{ borderColor: essentialsOnly ? T.espresso : T.line, backgroundColor: essentialsOnly ? T.espresso : 'rgba(255,253,248,.52)', color: essentialsOnly ? T.cream : T.ink }}><div className="min-w-0 pr-3"><div className="flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" style={{ color: essentialsOnly ? T.blush : T.blushDeep }}>✦</span><span>Essentials only</span></div><div className="mt-1 text-[11px] leading-4" style={{ color: essentialsOnly ? '#DCCFC0' : T.inkMuted }}>Bread-and-butter conditions and presentations first. Your adaptive ranking still works inside this scope.</div></div><span className="shrink-0 text-[12px] italic" style={{ fontFamily: "'Fraunces', serif", color: essentialsOnly ? T.blush : T.inkMuted }}>{scopePool.length}</span></button>
               </section>
 
-              {!!areas.length && <section id="se-filter-specialty" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Specialty</div><button onClick={() => setAreaOpen(!areaOpen)} className="flex w-full items-center justify-between rounded-[16px] border px-4 py-4 text-left transition active:scale-[0.995]" style={{ borderColor: T.line, backgroundColor: 'rgba(255,253,248,.52)' }}><span className="text-[15px]" style={{ color: T.ink }}>{sAreas.size ? [...sAreas].map(labelFor).join(', ') : <em style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Any specialty</em>}</span><ChevronDown className="h-4 w-4 transition-transform" style={{ color: T.inkMuted, transform: areaOpen ? 'rotate(180deg)' : undefined }} /></button>{areaOpen && <div className="mt-2 max-h-[260px] overflow-y-auto rounded-[16px] border" style={{ backgroundColor: T.parchment, borderColor: T.line }}><div className="border-b px-3.5 py-2 text-[10px] font-medium uppercase tracking-[0.12em]" style={{ borderColor: T.lineSoft, color: T.inkMuted }}>Coverage = concepts attempted at least once</div>{areas.map(option => <button key={option.id} onClick={() => toggleArea(option.id)} className="flex w-full items-center gap-2.5 border-b px-3.5 py-3 text-left last:border-b-0" style={{ borderColor: T.lineSoft }}><span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border text-[10px]" style={{ backgroundColor: sAreas.has(option.id) ? T.espresso : T.cream, borderColor: sAreas.has(option.id) ? T.espresso : T.line, color: sAreas.has(option.id) ? T.cream : 'transparent' }}>✓</span><span className="min-w-0 flex-1 text-[13px] font-medium" style={{ color: T.ink }}>{option.name}</span><div className="w-[96px] shrink-0"><div className="h-[5px] w-full overflow-hidden rounded-full" style={{ backgroundColor: T.lineSoft }}><div className="h-full rounded-full transition-[width]" style={{ width: `${option.coveragePercent}%`, backgroundColor: T.sageDeep }} /></div><div className="mt-1 flex items-center justify-between gap-2 text-[10px]" style={{ color: T.inkMuted }}><span>{option.coveragePercent}%</span><span>{option.covered}/{option.count}</span></div></div></button>)}</div>}</section>}
+              {!!areas.length && <section className="border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-3 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>in specialty</div><button onClick={() => setAreaOpen(!areaOpen)} className="flex w-full items-center justify-between rounded-[16px] border px-4 py-4 text-left transition active:scale-[0.995]" style={{ borderColor: T.line, backgroundColor: 'rgba(255,253,248,.52)' }}><span className="text-[15px]" style={{ color: T.ink }}>{sAreas.size ? [...sAreas].map(labelFor).join(', ') : <em style={{ fontFamily: "'Fraunces', serif", color: T.blushDeep }}>Any specialty</em>}</span><ChevronDown className="h-4 w-4 transition-transform" style={{ color: T.inkMuted, transform: areaOpen ? 'rotate(180deg)' : undefined }} /></button>{areaOpen && <div className="mt-2 overflow-hidden rounded-[16px] border" style={{ backgroundColor: T.parchment, borderColor: T.line }}><div className="border-b px-3.5 py-2 text-[10px] font-medium uppercase tracking-[0.12em]" style={{ borderColor: T.lineSoft, color: T.inkMuted }}>Coverage = concepts attempted at least once</div>{areas.map(option => <button key={option.id} onClick={() => toggleArea(option.id)} className="flex w-full items-center gap-2.5 border-b px-3.5 py-3 text-left last:border-b-0" style={{ borderColor: T.lineSoft }}><span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border text-[10px]" style={{ backgroundColor: sAreas.has(option.id) ? T.espresso : T.cream, borderColor: sAreas.has(option.id) ? T.espresso : T.line, color: sAreas.has(option.id) ? T.cream : 'transparent' }}>✓</span><span className="min-w-0 flex-1 text-[13px] font-medium" style={{ color: T.ink }}>{option.name}</span><div className="w-[96px] shrink-0"><div className="h-[5px] w-full overflow-hidden rounded-full" style={{ backgroundColor: T.lineSoft }}><div className="h-full rounded-full transition-[width]" style={{ width: `${option.coveragePercent}%`, backgroundColor: T.sageDeep }} /></div><div className="mt-1 flex items-center justify-between gap-2 text-[10px]" style={{ color: T.inkMuted }}><span>{option.coveragePercent}%</span><span>{option.covered}/{option.count}</span></div></div></button>)}</div>}</section>}
 
-              {!!conditions.length && <section id="se-filter-condition" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-2 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Condition</div><div className="mb-2 flex items-center gap-3 text-[10.5px]" style={{ color: T.inkMuted }}><span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'rgba(143,163,121,.65)' }} />strong</span><span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'rgba(229,168,157,.65)' }} />needs work</span><span>cream = unseen</span></div>{essentialsOnly && <div className="mb-2 text-[11px]" style={{ color: T.inkMuted }}>Showing bread-and-butter conditions only.</div>}{sAreas.size > 0 && <div className="mb-3 text-[11px]" style={{ color: T.inkMuted }}>Only conditions in the selected {sAreas.size === 1 ? 'specialty' : 'specialties'}.</div>}<input value={conditionSearch} onChange={e => setConditionSearch(e.target.value)} placeholder="Search conditions…" className="mb-3 w-full rounded-full border px-4 py-3 text-[13px] outline-none transition focus:border-[#A89582]" style={{ backgroundColor: 'rgba(244,236,223,.62)', borderColor: T.line, color: T.ink }} /><div className="flex flex-wrap gap-2">{(conditionExpanded || conditionSearch ? conditions : conditions.filter((_, i) => i < 10 || [...sConditions].some(id => id === conditions[i]?.id))).filter(option => !conditionSearch || option.label.toLowerCase().includes(conditionSearch.toLowerCase())).map(option => <ProgressChip key={option.id} selected={sConditions.has(option.id)} onClick={() => toggle(sConditions, option.id, setSConditions)} label={option.label} count={option.count} progress={option.progress} />)}<Chip selected={hasAny(sConditions)} onClick={() => toggle(sConditions, 'any', setSConditions)}><span>Any</span><em className="text-[11.5px] font-normal" style={{ color: hasAny(sConditions) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{specialtyPool.length}</em></Chip>{!conditionSearch && conditions.length > 10 && <button onClick={() => setConditionExpanded(!conditionExpanded)} className="px-3 py-2 text-[12.5px] italic" style={{ color: T.inkMuted, fontFamily: "'Fraunces', serif" }}>{conditionExpanded ? 'Show less' : `+${conditions.length - 10} more`}</button>}</div></section>}
+              {!!conditions.length && <section className="border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-2 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>with condition</div><div className="mb-2 flex items-center gap-3 text-[10.5px]" style={{ color: T.inkMuted }}><span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'rgba(143,163,121,.65)' }} />strong</span><span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'rgba(229,168,157,.65)' }} />needs work</span><span>cream = unseen</span></div>{essentialsOnly && <div className="mb-2 text-[11px]" style={{ color: T.inkMuted }}>Showing bread-and-butter conditions only.</div>}{sAreas.size > 0 && <div className="mb-3 text-[11px]" style={{ color: T.inkMuted }}>Only conditions in the selected {sAreas.size === 1 ? 'specialty' : 'specialties'}.</div>}<input value={conditionSearch} onChange={e => setConditionSearch(e.target.value)} placeholder="Search conditions…" className="mb-3 w-full rounded-full border px-4 py-3 text-[13px] outline-none transition focus:border-[#A89582]" style={{ backgroundColor: 'rgba(244,236,223,.62)', borderColor: T.line, color: T.ink }} /><div className="flex flex-wrap gap-2">{(conditionExpanded || conditionSearch ? conditions : conditions.filter((_, i) => i < 10 || [...sConditions].some(id => id === conditions[i]?.id))).filter(option => !conditionSearch || option.label.toLowerCase().includes(conditionSearch.toLowerCase())).map(option => <ProgressChip key={option.id} selected={sConditions.has(option.id)} onClick={() => toggle(sConditions, option.id, setSConditions)} label={option.label} count={option.count} progress={option.progress} />)}<Chip selected={hasAny(sConditions)} onClick={() => toggle(sConditions, 'any', setSConditions)}><span>Any</span><em className="text-[11.5px] font-normal" style={{ color: hasAny(sConditions) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{specialtyPool.length}</em></Chip>{!conditionSearch && conditions.length > 10 && <button onClick={() => setConditionExpanded(!conditionExpanded)} className="px-3 py-2 text-[12.5px] italic" style={{ color: T.inkMuted, fontFamily: "'Fraunces', serif" }}>{conditionExpanded ? 'Show less' : `+${conditions.length - 10} more`}</button>}</div></section>}
 
-              {!!presentations.length && <section id="se-filter-presentation" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-2 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Presentation</div>{essentialsOnly && <div className="mb-2 text-[11px]" style={{ color: T.inkMuted }}>Showing bread-and-butter presentations only.</div>}{(!hasAny(sConditions) || sAreas.size > 0) && <div className="mb-3 text-[11px]" style={{ color: T.inkMuted }}>Only presentations compatible with the choices above.</div>}<input value={presentationSearch} onChange={e => setPresentationSearch(e.target.value)} placeholder="Search presentations…" className="mb-3 w-full rounded-full border px-4 py-3 text-[13px] outline-none transition focus:border-[#A89582]" style={{ backgroundColor: 'rgba(244,236,223,.62)', borderColor: T.line, color: T.ink }} /><div className="flex flex-wrap gap-2">{(presentationExpanded || presentationSearch ? presentations : presentations.filter((_, i) => i < 10 || [...sPres].some(id => id === presentations[i]?.id))).filter(option => !presentationSearch || option.label.toLowerCase().includes(presentationSearch.toLowerCase())).map(option => <ProgressChip key={option.id} selected={sPres.has(option.id)} onClick={() => toggle(sPres, option.id, setSPres)} label={option.label} count={option.count} progress={option.progress} />)}<Chip selected={hasAny(sPres)} onClick={() => toggle(sPres, 'any', setSPres)}><span>Any</span><em className="text-[11.5px] font-normal" style={{ color: hasAny(sPres) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{conditionPool.length}</em></Chip>{!presentationSearch && presentations.length > 10 && <button onClick={() => setPresentationExpanded(!presentationExpanded)} className="px-3 py-2 text-[12.5px] italic" style={{ color: T.inkMuted, fontFamily: "'Fraunces', serif" }}>{presentationExpanded ? 'Show less' : `+${presentations.length - 10} more`}</button>}</div></section>}
+              {!!presentations.length && <section className="border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-2 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>presenting as</div>{essentialsOnly && <div className="mb-2 text-[11px]" style={{ color: T.inkMuted }}>Showing bread-and-butter presentations only.</div>}{(!hasAny(sConditions) || sAreas.size > 0) && <div className="mb-3 text-[11px]" style={{ color: T.inkMuted }}>Only presentations compatible with the choices above.</div>}<input value={presentationSearch} onChange={e => setPresentationSearch(e.target.value)} placeholder="Search presentations…" className="mb-3 w-full rounded-full border px-4 py-3 text-[13px] outline-none transition focus:border-[#A89582]" style={{ backgroundColor: 'rgba(244,236,223,.62)', borderColor: T.line, color: T.ink }} /><div className="flex flex-wrap gap-2">{(presentationExpanded || presentationSearch ? presentations : presentations.filter((_, i) => i < 10 || [...sPres].some(id => id === presentations[i]?.id))).filter(option => !presentationSearch || option.label.toLowerCase().includes(presentationSearch.toLowerCase())).map(option => <ProgressChip key={option.id} selected={sPres.has(option.id)} onClick={() => toggle(sPres, option.id, setSPres)} label={option.label} count={option.count} progress={option.progress} />)}<Chip selected={hasAny(sPres)} onClick={() => toggle(sPres, 'any', setSPres)}><span>Any</span><em className="text-[11.5px] font-normal" style={{ color: hasAny(sPres) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{conditionPool.length}</em></Chip>{!presentationSearch && presentations.length > 10 && <button onClick={() => setPresentationExpanded(!presentationExpanded)} className="px-3 py-2 text-[12.5px] italic" style={{ color: T.inkMuted, fontFamily: "'Fraunces', serif" }}>{presentationExpanded ? 'Show less' : `+${presentations.length - 10} more`}</button>}</div></section>}
 
-              {!!facets.length && <section id="se-filter-skill" className="se-filter-section border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-2 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Clinical skill</div><div className="mb-3 text-[11px]" style={{ color: T.inkMuted }}>Optional — choose the kind of knowledge you want to practise.</div><div className="flex flex-wrap gap-2">{(facetExpanded ? facets : facets.filter((_, i) => i < 10 || [...sFacets].some(id => id === facets[i]?.id))).map(option => <Chip key={option.id} selected={sFacets.has(option.id)} onClick={() => toggle(sFacets, option.id, setSFacets)}><span>{option.label}</span><em className="text-[11.5px] font-normal" style={{ color: sFacets.has(option.id) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{option.count}</em></Chip>)}<Chip selected={hasAny(sFacets)} onClick={() => toggle(sFacets, 'any', setSFacets)}><span>Any</span><em className="text-[11.5px] font-normal" style={{ color: hasAny(sFacets) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{presentationPool.length}</em></Chip>{facets.length > 10 && <button onClick={() => setFacetExpanded(!facetExpanded)} className="px-3 py-2 text-[12.5px] italic" style={{ color: T.inkMuted, fontFamily: "'Fraunces', serif" }}>{facetExpanded ? 'Show less' : `+${facets.length - 10} more`}</button>}</div></section>}
+              {!!facets.length && <section className="border-t py-5" style={{ borderColor: T.lineSoft }}><div className="mb-2 text-[19px] italic" style={{ fontFamily: "'Fraunces', serif", color: T.inkMuted }}>Focus</div><div className="mb-3 text-[11px]" style={{ color: T.inkMuted }}>Optional — choose the kind of knowledge you want to practise.</div><div className="flex flex-wrap gap-2">{(facetExpanded ? facets : facets.filter((_, i) => i < 10 || [...sFacets].some(id => id === facets[i]?.id))).map(option => <Chip key={option.id} selected={sFacets.has(option.id)} onClick={() => toggle(sFacets, option.id, setSFacets)}><span>{option.label}</span><em className="text-[11.5px] font-normal" style={{ color: sFacets.has(option.id) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{option.count}</em></Chip>)}<Chip selected={hasAny(sFacets)} onClick={() => toggle(sFacets, 'any', setSFacets)}><span>Any</span><em className="text-[11.5px] font-normal" style={{ color: hasAny(sFacets) ? T.blush : T.inkMuted, fontFamily: "'Fraunces', serif" }}>{presentationPool.length}</em></Chip>{facets.length > 10 && <button onClick={() => setFacetExpanded(!facetExpanded)} className="px-3 py-2 text-[12.5px] italic" style={{ color: T.inkMuted, fontFamily: "'Fraunces', serif" }}>{facetExpanded ? 'Show less' : `+${facets.length - 10} more`}</button>}</div></section>}
             </>
           )}
         </div>
 
         <div className="shrink-0 border-t px-6 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-2" style={{ borderColor: T.lineSoft, backgroundColor: 'rgba(244,236,223,.98)', boxShadow: '0 -14px 30px rgba(31,20,12,.07)' }}>
           {concepts.length > 0 && !!active.length && <div className="-mx-1 mb-2 flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{active.map(item => <button key={`${item.type}-${item.value}`} onClick={() => removeActive(item)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10.5px] font-medium" style={{ borderColor: T.line, backgroundColor: 'rgba(255,253,248,.72)', color: T.ink }}><span>{item.label}</span><span style={{ color: T.inkMuted }}>×</span></button>)}<button onClick={reset} className="shrink-0 rounded-full px-2 py-1.5 text-[10.5px] font-semibold" style={{ color: T.inkMuted }}>Reset</button></div>}
-          {concepts.length > 0 && <div className="se-filter-v3-summary" aria-live="polite"><div><strong>{available.toLocaleString('en-GB')}</strong><span> matching concepts</span>{scopeStats.covered>0&&<small>{scopeStats.coveragePct}% encountered in scope</small>}</div><div className="se-filter-v3-length"><button type="button" onClick={()=>setSize(v=>Math.max(5,v-5))} disabled={size<=5} aria-label="Five fewer concepts">−</button><span>{size}<small>concepts</small></span><button type="button" onClick={()=>setSize(v=>Math.min(50,v+5))} disabled={size>=50} aria-label="Five more concepts">+</button></div></div>}
+          {concepts.length > 0 && <div className="mb-2 px-1">
+            <div className="text-[8.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: T.inkMuted }}>Your progress</div>
+            <div className="mt-0.5 flex items-end justify-between gap-3">
+              <div className="min-w-0 text-[10px]" style={{ color: T.inkMuted }}>{untouched ? `Not started · ${scopeStats.total} concepts` : `${scopeStats.covered}/${scopeStats.total} encountered`}</div>
+              {!untouched && <div className="shrink-0 text-right"><span className="text-[18px] leading-none" style={{ fontFamily: "'Fraunces', serif", color: T.ink }}>{scopeStats.coveragePct}%</span><span className="ml-1.5 text-[9px] uppercase tracking-[0.08em]" style={{ color: T.inkMuted }}>covered</span></div>}
+            </div>
+
+            <div className="mt-2 h-[6px] w-full overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255,253,248,.95)' }}><div className="h-full w-full" style={{ background: `linear-gradient(90deg, rgba(143,163,121,.72) 0%, rgba(143,163,121,.72) ${greenEnd}%, rgba(229,168,157,.72) ${greenEnd}%, rgba(229,168,157,.72) ${blushEnd}%, rgba(255,253,248,.95) ${blushEnd}%, rgba(255,253,248,.95) 100%)` }} /></div>
+
+            {untouched ? (
+              <div className="mt-1.5 text-[10px]" style={{ color: T.inkMuted }}><strong style={{ color: T.ink }}>{firstPassEstimate}</strong> for a first pass</div>
+            ) : (
+              <>
+                <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[9.8px]" style={{ color: T.inkMuted }}><span><strong style={{ color: T.sageDeep }}>{scopeStats.strong}</strong> strong</span><span><strong style={{ color: T.blushDeep }}>{scopeStats.needsWork}</strong> need work</span><span><strong style={{ color: T.ink }}>{scopeStats.unseen}</strong> unseen</span></div>
+                <div className="mt-1 text-[9.8px]" style={{ color: T.inkMuted }}>{scopeStats.unseen > 0 ? `${firstPassEstimate} of unseen content left` : 'First pass complete'}</div>
+              </>
+            )}
+
+            <div className="mt-1.5 flex items-center justify-between gap-3 border-t pt-1.5 text-[10px]" style={{ borderColor: T.lineSoft, color: T.inkMuted }}>
+              <span>This session</span>
+              <span className="shrink-0 font-medium" style={{ color: T.ink }}>{selectedCount} concepts · ~{sessionEstimate}</span>
+            </div>
+          </div>}
           {concepts.length > 0 && available === 0 && <div className="mb-2 text-center text-[12px]" style={{ color: T.inkMuted }}>Nothing matches this combination yet. Remove one filter.</div>}
-          <button onClick={handleStart} disabled={available === 0 || concepts.length === 0} className="flex w-full items-center justify-center gap-3 rounded-full py-[16px] text-[15px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed" style={{ backgroundColor: available && concepts.length > 0 ? T.espresso : T.inkMuted, color: T.cream, boxShadow: available && concepts.length > 0 ? '0 8px 22px rgba(31,20,12,.14)' : 'none' }}><span>{concepts.length === 0 ? (catalogLoading ? 'Loading curriculum…' : 'Retry loading above') : `Start ${selectedCount} concepts · ~${sessionEstimate}`}</span>{concepts.length > 0 && <span aria-hidden="true" style={{ color: T.blush }}>→</span>}</button>
+          <button onClick={handleStart} disabled={available === 0 || concepts.length === 0} className="flex w-full items-center justify-center gap-3 rounded-full py-[16px] text-[15px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed" style={{ backgroundColor: available && concepts.length > 0 ? T.espresso : T.inkMuted, color: T.cream, boxShadow: available && concepts.length > 0 ? '0 8px 22px rgba(31,20,12,.14)' : 'none' }}><span>{concepts.length === 0 ? (catalogLoading ? 'Loading curriculum…' : 'Retry loading above') : 'Begin session'}</span>{concepts.length > 0 && <span aria-hidden="true" style={{ color: T.blush }}>→</span>}</button>
         </div>
       </div>
     </div>
