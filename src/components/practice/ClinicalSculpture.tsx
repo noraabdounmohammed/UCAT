@@ -137,8 +137,8 @@ export function ClinicalSculpture({ total, headline, onExplore }: { total:number
     </div>
     <div className="se-visual-copy">
       
-      <h1 id="studyedit-home-heading">{headline}</h1>
-      <p>Clinical cases, reasoning feedback and a curriculum that adapts to you.</p>
+      <h1 id="studyedit-home-heading">{headline === 'All of medicine. Mapped to you.' ? <>All of medicine.<em>Mapped to you.</em></> : headline}</h1>
+      <p>Every concept connected. Every learning experience personalised.</p>
       <button type="button" onClick={onExplore} className="se-visual-explore"><span><strong>{total?total.toLocaleString('en-GB'):'Explore'}</strong><small>{total?'UKMLA concepts to explore':'the curriculum'}</small></span><ArrowDownRight size={21} aria-hidden="true"/></button>
     </div>
     <details className="se-anatomy-credit"><summary>About this anatomical model</summary><a href="/anatomy/heart-attribution.txt" target="_blank" rel="noreferrer">BodyParts3D · CC BY 4.0 · model credits</a><span> Reference geometry · independent clinical review pending.</span></details>
