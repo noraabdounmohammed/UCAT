@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, SlidersHorizontal, Search, ChevronDown } from 'lucide-react';
 import { ConceptStoreProvider, useConceptStore } from '@/contexts/ConceptStoreContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { HandsFreeViva } from '@/components/practice/HandsFreeViva';
+import { toSpokenQuestion, type SpokenQuestion } from '@/components/practice/vivaQuestions';
 import { AtlasArtwork } from '@/components/practice/AtlasArtwork';
 import { ClinicalSculpture } from '@/components/practice/ClinicalSculpture';
 import { ApplePracticeSession } from '@/components/practice/ApplePracticeSession';
@@ -169,7 +171,9 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   const [atlasGroup,setAtlasGroup]=useState<string|null>(null);
   const [atlasSelection,setAtlasSelection]=useState<string[]>([]);
   const [atlasLimit,setAtlasLimit]=useState(12);
-  const [atlasFormat,setAtlasFormat]=useState<'test'|'teach'|'review'>('test');
+  const [atlasFormat,setAtlasFormat]=useState<'test'|'teach'|'review'|'viva'>('test');
+  const [vivaActive,setVivaActive]=useState(false);
+  const [vivaDemo,setVivaDemo]=useState(false);
   const atlasConcepts=useMemo(()=>atlasGroup?(concepts||[]).filter(c=>c.custom_filters?.includes(atlasGroup)):[],[concepts,atlasGroup]);
   const chosenConcepts=useMemo(()=>{const ids=new Set(atlasSelection);return (concepts||[]).filter(c=>ids.has(c.concept_id));},[concepts,atlasSelection]);
   const selectedPool=atlasSelection.length?chosenConcepts:atlasConcepts;
@@ -358,6 +362,19 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
   }, [concepts, curriculumId, launchSelection, sessionCount]);
 
   const beginAtlas = () => {
+    if (atlasFormat === 'viva') {
+      // Keep an existing visual session draft intact; offer the standalone demo instead.
+      if (!user || resumable) { setVivaDemo(true); return; }
+      const pool = atlasSelection.length ? chosenConcepts : atlasGroup ? atlasConcepts : concepts;
+      const plan = buildSpoilerSafeSessionPlan(pool || [], 5);
+      if (!plan.count) return;
+      setVivaActive(true);
+      setActiveFilters(null);
+      rememberActivePracticeScope(curriculumId, null);
+      rememberPlannedSession(plan);
+      launchSelection(plan.selected, plan.count, true);
+      return;
+    }
     if (!user) { navigate('/signin?next=/?home=1'); return; }
     if (atlasFormat !== 'test') return;
     const pool = atlasSelection.length ? chosenConcepts : atlasGroup ? atlasConcepts : concepts;
@@ -415,6 +432,11 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     && (guestDemoActive || Boolean(restoredDraft));
   const hasQuestion = !showHome && (isGuestDemo || Boolean(restoredDraft?.questions.length) || (isPracticing && displayQuestions.length > 0));
   const scopeLabel = useMemo(() => summarizePracticeScope(activeFilters), [activeFilters]);
+  const spokenQuestions=useMemo(()=>displayQuestions.map(toSpokenQuestion).filter((q):q is SpokenQuestion=>q!==null),[displayQuestions]);
+  const demoSpokenQuestions=useMemo(()=>GUEST_DEMO_CASES.map(toSpokenQuestion).filter((q):q is SpokenQuestion=>q!==null),[]);
+  const closeViva=()=>{setVivaActive(false);endPractice();setShowHome(true);navigate('/?home=1',{replace:true});window.scrollTo(0,0);};
+  if(vivaDemo)return <main className="min-h-screen bg-[#F8F5ED] px-4 py-6"><HandsFreeViva questions={demoSpokenQuestions} onAnswer={()=>{}} onClose={()=>setVivaDemo(false)}/></main>;
+  if(vivaActive)return <main className="min-h-screen bg-[#F8F5ED] px-4 py-6">{hasQuestion&&(generatingQuestionCount===0||displayQuestions.length>=plannedCount)?<HandsFreeViva key={sessionInstance} questions={spokenQuestions} onAnswer={handleAnswerSubmit} onClose={closeViva}/>:<div className="mx-auto max-w-xl rounded-[26px] bg-[#e7ecdf] p-6 text-[#26382c]"><h1 className="text-2xl font-semibold">Preparing your viva</h1><p className="mt-3 text-sm" role="status">{practiceError||'Selecting audio-friendly clinical questions…'}</p><button type="button" className="mt-5 min-h-11 rounded-full border border-[#9baa94] px-4" onClick={closeViva}>Back to your map</button></div>}</main>;
 
   return (
     <main className="min-h-screen" style={{ backgroundColor: showHome ? '#F8F5ED' : P.cream, color: showHome ? '#26382C' : P.ink }}>
@@ -472,9 +494,10 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                   <div className="se-atlas-kicker">Your learning experience</div><h3>How would you like to learn?</h3>
                   <p className="se-atlas-intro">{atlasSelection.length?atlasSelection.length+' selected concepts':atlasGroup?selectedPool.length+' concepts in '+filterLabel(atlasGroup):'Your next useful concepts'} · up to 5 per session</p>
                   {atlasSelection.length>0&&<button type="button" className="se-atlas-small" onClick={()=>setAtlasSelection([])}>Clear selection</button>}
-                  <div className="se-atlas-formats">{([['test','Test me','Clinical cases','◎'],['teach','Teach me','Guided lessons','✳'],['review','Review','Active recall','↻']] as const).map(([id,label,desc,icon])=><button key={id} type="button" aria-pressed={atlasFormat===id} onClick={()=>setAtlasFormat(id)}><span aria-hidden="true">{icon}</span><strong>{label}</strong><small>{desc}</small></button>)}</div>
-                  {atlasFormat!=='test'&&<p className="se-atlas-intro" role="status">This dedicated format is in development. Clinical case testing is available now.</p>}
-                  <button type="button" className="se-atlas-begin" disabled={atlasFormat!=='test'||(!!user&&!(atlasGroup||atlasSelection.length?selectedPool.length:catalog.total))} onClick={beginAtlas}>{!user?'Sign in to study your selection':'Begin session'}<ArrowRight size={19} aria-hidden="true"/></button>
+                  <div className="se-atlas-formats se-atlas-formats-viva">{([['test','Test me','Clinical cases','◎'],['teach','Teach me','Guided lessons','✳'],['review','Review','Active recall','↻'],['viva','Viva','Hands-free audio','◉']] as const).map(([id,label,desc,icon])=><button key={id} type="button" aria-pressed={atlasFormat===id} onClick={()=>setAtlasFormat(id)}><span aria-hidden="true">{icon}</span><strong>{label}</strong><small>{desc}</small></button>)}</div>
+                  {atlasFormat==='viva'&&<p className="se-atlas-intro">{!user||resumable?'Try three spoken demo cases without changing your saved session.':'Answer clinical questions aloud from your selected concepts.'} Keep the page open for this beta.</p>}
+                  {(atlasFormat==='teach'||atlasFormat==='review')&&<p className="se-atlas-intro" role="status">This dedicated format is in development. Clinical case testing is available now.</p>}
+                  <button type="button" className="se-atlas-begin" disabled={atlasFormat==='teach'||atlasFormat==='review'||(!!user&&!(atlasFormat==='viva'&&resumable)&&!(atlasGroup||atlasSelection.length?selectedPool.length:catalog.total))} onClick={beginAtlas}>{atlasFormat==='viva'?(!user||resumable?'Try voice demo':'Begin viva'):!user?'Sign in to study your selection':'Begin session'}<ArrowRight size={19} aria-hidden="true"/></button>
                   <button type="button" onClick={openFilters} className="se-atlas-small"><SlidersHorizontal size={15} aria-hidden="true"/> Advanced filters</button>
                 </section>
                 <div className="se-home-essentials"><button type="button" onClick={()=>browseScope(undefined,undefined,undefined,true)}><span>Essentials first</span><small>{catalog.essential?catalog.essential.toLocaleString('en-GB')+' prioritised concepts':'Prioritised core concepts'}</small><ArrowRight size={18} aria-hidden="true"/></button></div>
