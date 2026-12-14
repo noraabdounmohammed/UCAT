@@ -232,7 +232,6 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     () => buildSpoilerSafeSessionPlan(concepts || [], sessionCount),
     [concepts, sessionCount],
   );
-  const recommendedMinutes = recommendedPlan.minutes || Math.max(3, sessionCount * 2);
   const recommendedReady = !user || recommendedPlan.count > 0;
 
   const startGuestDemo = useCallback(() => {
