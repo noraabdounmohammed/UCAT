@@ -182,7 +182,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
     } catch { /* catalogue stays available through the session builder */ }
     const find = (...terms: string[]) => categories.find(c => terms.some(t => (c.name + ' ' + c.id).toLowerCase().includes(t)))?.id;
     const ids = { areas: find('specialty', 'system'), conditions: find('condition'), presentations: find('presentation'), facets: find('skill', 'facet', 'other', 'topic') };
-    const map = new Map<string, {id: string; count: number; covered: number}>();
+    const map = new Map<string, {id: string; count: number; covered: number; strong: number; weak: number}>();
     let covered = 0, strong = 0, weak = 0, essential = 0;
     for (const c of concepts || []) {
       const md = c.mastery_data;
@@ -192,14 +192,16 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
       if (Number(md?.mastery_level || 0) === 1) weak++;
       if (isEssentialConcept(c)) essential++;
       for (const tag of new Set(c.custom_filters || [])) {
-        const value = map.get(tag) || {id: tag, count: 0, covered: 0};
+        const value = map.get(tag) || {id: tag, count: 0, covered: 0, strong: 0, weak: 0};
         value.count++;
         if (seen) value.covered++;
+        if (Number(md?.mastery_level || 0) === 2) value.strong++;
+        if (Number(md?.mastery_level || 0) === 1) value.weak++;
         map.set(tag, value);
       }
     }
     const all = Array.from(map.values());
-    const groups = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, id ? all.filter(x => assignments[x.id] === id).sort((a,b) => b.count-a.count || a.id.localeCompare(b.id)) : []])) as Record<'areas'|'conditions'|'presentations'|'facets', Array<{id:string;count:number;covered:number}>>;
+    const groups = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, id ? all.filter(x => assignments[x.id] === id).sort((a,b) => b.count-a.count || a.id.localeCompare(b.id)) : []])) as Record<'areas'|'conditions'|'presentations'|'facets', Array<{id:string;count:number;covered:number;strong:number;weak:number}>>;
     return {total: (concepts || []).length, covered, strong, weak, essential, groups};
   }, [concepts, curriculumId, filterCategories]);
   const catalogMatches = useMemo(() => catalog.groups[catalogAxis].filter(x => filterLabel(x.id).toLowerCase().includes(catalogSearch.trim().toLowerCase())), [catalog, catalogAxis, catalogSearch]);
@@ -453,7 +455,7 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     {catalogMatches.slice(0,catalogExpanded?catalogMatches.length:6).map(item=><button key={item.id} type="button" aria-pressed={atlasGroup===item.id} onClick={()=>{setAtlasGroup(item.id);setAtlasLimit(12)}} className="se-illustrated-tile">
                       <AtlasArtwork label={filterLabel(item.id)} axis={catalogAxis}/>
                       <strong>{filterLabel(item.id)}</strong><small>{item.count.toLocaleString('en-GB')} concepts · {Math.round(100*item.covered/item.count)}% encountered</small>
-                      <span className="se-tile-progress" aria-hidden="true"><span style={{width:100*item.covered/item.count+'%'}}/></span>
+                      <span className="se-tile-progress" aria-label={`${item.strong} stronger, ${item.weak} need work, ${item.count-item.covered} unseen`}><span style={{width:100*item.strong/item.count+'%',background:'#66855c'}}/><span style={{width:100*item.weak/item.count+'%',background:'#b98069'}}/><span style={{width:100*Math.max(0,item.covered-item.strong-item.weak)/item.count+'%',background:'#9ba791'}}/></span>
                     </button>)}
                   </div>
                   {!catalogMatches.length&&<p className="se-atlas-intro">{catalogSearch?'No matches in this category.':catalog.total?'Browse available filters in the session builder.':'Loading your curriculum…'}</p>}
