@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Headphones, SlidersHorizontal } from 'lucide-react';
 import { ConceptStoreProvider, useConceptStore } from '@/contexts/ConceptStoreContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApplePracticeSession } from '@/components/practice/ApplePracticeSession';
@@ -422,6 +422,14 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
                     </span>
                   </button>
 
+                  <button type="button" onClick={() => navigate('/listen')} className="mt-3 flex min-h-[82px] w-full items-center gap-4 rounded-[22px] border px-5 text-left hover:bg-[#FAF5EC]" style={{ borderColor: P.line, backgroundColor: '#FFFDF8' }}>
+                    <Headphones className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[17px] font-bold" style={{ color: P.espresso }}>Listen mode</span>
+                      <span className="mt-1 block text-[15px] leading-5" style={{ color: P.muted }}>Take your tutor on a walk</span>
+                    </span>
+                    <ArrowRight className="h-5 w-5 shrink-0" style={{ color: P.muted }} aria-hidden="true" />
+                  </button>
                   <button
                     type="button"
                     onClick={openFilters}
@@ -474,6 +482,9 @@ function HomeContent({ curriculumId }: { curriculumId: string }) {
             )}
             {hasQuestion && (
               <>
+                {showSessionOrientation && (
+                  <div className="mb-2 flex justify-end"><button type="button" onClick={() => navigate('/listen')} className="flex min-h-11 items-center gap-2 text-sm font-bold text-[#746354]"><Headphones className="h-4 w-4" aria-hidden="true" /> Listen instead</button></div>
+                )}
                 {showSessionOrientation && (
                   <SessionOrientation
                     questionId={displayQuestions[sessionProgress.currentIndex]?.id}

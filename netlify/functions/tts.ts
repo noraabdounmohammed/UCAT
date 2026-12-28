@@ -15,10 +15,12 @@ const handler: Handler = async (event) => {
 
   let text = '';
   let voice = 'marin';
+  let listenMode = false;
   try {
     const parsed = JSON.parse(event.body || '{}');
     text = String(parsed.text ?? '').trim();
     voice = String(parsed.voice ?? 'marin');
+    listenMode = parsed.mode === 'listen';
     if (!text) return { statusCode: 400, body: JSON.stringify({ error: 'text required' }) };
     if (text.length > 4096) return { statusCode: 400, body: JSON.stringify({ error: 'text too long' }) };
     const allowed = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'verse', 'marin', 'cedar']);
@@ -35,7 +37,7 @@ const handler: Handler = async (event) => {
         model: 'gpt-4o-mini-tts',
         voice,
         input: text,
-        instructions: 'Warm, intelligent UK medical tutor. Natural conversational pace. Pronounce medical terminology, drug names, abbreviations, ECG leads and numbers clearly. Do not sound like an announcer.',
+        instructions: listenMode ? 'Warm, intelligent UK medical tutor leading a hands-free audio lesson. Read the supplied script faithfully, including each option. Pause for several seconds after the invitation to think before revealing the answer. Use natural pauses between cases. Pronounce medical terminology, abbreviations and ECG leads clearly.' : 'Warm, intelligent UK medical tutor. Natural conversational pace. Pronounce medical terminology, drug names, abbreviations, ECG leads and numbers clearly. Do not sound like an announcer.',
         response_format: 'mp3',
       }),
     });
