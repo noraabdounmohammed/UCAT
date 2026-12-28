@@ -10,6 +10,7 @@ import { LearnerErrorBoundary } from '@/components/LearnerErrorBoundary';
 import { PilotFeedbackProvider } from '@/components/feedback/PilotFeedback';
 import '@/styles/font-sizes.css';
 
+const ListenPage = lazy(() => import('@/pages/ListenPage').then(m => ({ default: m.ListenPage })));
 const LaunchHomePage = lazy(() => import('@/pages/LaunchHomePage').then(m => ({ default: m.LaunchHomePage })));
 const RecommendedPracticePage = lazy(() => import('@/pages/RecommendedPracticePage').then(m => ({ default: m.RecommendedPracticePage })));
 const CustomPracticePage = lazy(() => import('@/pages/CustomPracticePage').then(m => ({ default: m.CustomPracticePage })));
@@ -40,6 +41,7 @@ function App() {
             <PWAUpdateNotification />
             <PilotFeedbackProvider><Routes>
               <Route path="/" element={withFallback(<LaunchHomePage />)} />
+              <Route path="/listen" element={withFallback(<ListenPage />)} />
               <Route path="/recommended-practice" element={withFallback(<RecommendedPracticePage />)} />
               <Route path="/concept-practice" element={withFallback(<CustomPracticePage />)} />
               <Route path="/signin" element={withFallback(<SignInPage />)} />
